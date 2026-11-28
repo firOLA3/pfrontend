@@ -127,7 +127,21 @@ export const SignUpScreen: React.FC<Props> = ({ navigation }) => {
             </TouchableOpacity>
 
             <Text style={styles.termsNotice}>
-              By creating an account you agree to PulseFit’s Terms of Service and Privacy Policy.
+              By creating an account you agree to PulseFit’s{' '}
+              <Text
+                style={{ color: colors.primary, fontWeight: '600' }}
+                onPress={() => (navigation.getParent() as any)?.navigate('TermsOfService')}
+              >
+                Terms of Service
+              </Text>{' '}
+              and{' '}
+              <Text
+                style={{ color: colors.primary, fontWeight: '600' }}
+                onPress={() => (navigation.getParent() as any)?.navigate('PrivacyPolicy')}
+              >
+                Privacy Policy
+              </Text>
+              .
             </Text>
 
             <SocialAuthButtons disabled={loading} />

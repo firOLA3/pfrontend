@@ -19,6 +19,18 @@ import { AchievementsScreen } from '../screens/achievements/AchievementsScreen';
 import { SettingsScreen } from '../screens/settings/SettingsScreen';
 import { ConnectedDevicesScreen } from '../screens/devices/ConnectedDevicesScreen';
 import { SplashScreen } from '../screens/auth/SplashScreen';
+import { PremiumScreen } from '../screens/subscription/PremiumScreen';
+import { SubscriptionScreen } from '../screens/subscription/SubscriptionScreen';
+import { AboutScreen } from '../screens/support/AboutScreen';
+import {
+  TermsOfServiceScreen,
+  PrivacyPolicyScreen,
+  HealthDataNoticeScreen,
+} from '../screens/legal/LegalScreen';
+import { HelpSupportScreen } from '../screens/support/HelpSupportScreen';
+import { ContactSupportScreen } from '../screens/support/ContactSupportScreen';
+import { RateAppScreen } from '../screens/support/RateAppScreen';
+import { SendFeedbackScreen } from '../screens/support/SendFeedbackScreen';
 import { colors } from '../theme';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -133,6 +145,80 @@ export const RootNavigator: React.FC = () => {
       <Stack.Screen
         name="ConnectedDevices"
         component={ConnectedDevicesScreen}
+        options={{
+          animation: 'slide_from_right',
+        }}
+      />
+      {/* Phase 3: Premium Paywall & Trial Started (Figma #2426:1366, #2426:1622) */}
+      <Stack.Screen
+        name="Premium"
+        component={PremiumScreen}
+        options={{
+          animation: 'slide_from_right',
+        }}
+      />
+      {/* Phase 3: Subscription Management (Figma #2426:1658) */}
+      <Stack.Screen
+        name="Subscription"
+        component={SubscriptionScreen}
+        options={{
+          animation: 'slide_from_right',
+        }}
+      />
+      {/* Phase 3: About & Trust Pages (Figma #2420:476, #2426:1736, #2426:1799, #2426:1861) */}
+      <Stack.Screen
+        name="About"
+        component={AboutScreen}
+        options={{
+          animation: 'slide_from_right',
+        }}
+      />
+      <Stack.Screen
+        name="TermsOfService"
+        component={TermsOfServiceScreen}
+        options={{
+          animation: 'slide_from_right',
+        }}
+      />
+      <Stack.Screen
+        name="PrivacyPolicy"
+        component={PrivacyPolicyScreen}
+        options={{
+          animation: 'slide_from_right',
+        }}
+      />
+      <Stack.Screen
+        name="HealthDataNotice"
+        component={HealthDataNoticeScreen}
+        options={{
+          animation: 'slide_from_right',
+        }}
+      />
+      {/* Phase 3: Help, Support, Rate & Feedback (Figma #2420:815, #2427:2099, #2427:2167, #2427:2309) */}
+      <Stack.Screen
+        name="HelpSupport"
+        component={HelpSupportScreen}
+        options={{
+          animation: 'slide_from_right',
+        }}
+      />
+      <Stack.Screen
+        name="ContactSupport"
+        component={ContactSupportScreen}
+        options={{
+          animation: 'slide_from_right',
+        }}
+      />
+      <Stack.Screen
+        name="RateApp"
+        component={RateAppScreen}
+        options={{
+          animation: 'slide_from_right',
+        }}
+      />
+      <Stack.Screen
+        name="SendFeedback"
+        component={SendFeedbackScreen}
         options={{
           animation: 'slide_from_right',
         }}

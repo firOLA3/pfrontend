@@ -18,6 +18,7 @@ import { useAuth } from '../../context/AuthContext';
 import { colors, spacing } from '../../theme';
 import { UserAvatar } from '../../components/common/UserAvatar';
 import { ArrowRightIcon } from '../../components/icons';
+import { exportAndShareUserData } from '../../utils/dataExport';
 
 type Props = CompositeScreenProps<
   BottomTabScreenProps<MainTabParamList, 'Profile'>,
@@ -31,6 +32,27 @@ export const ProfileScreen: React.FC<Props> = ({ navigation }) => {
   const [deleteModalVisible, setDeleteModalVisible] = useState(false);
   const [deleteConfirmText, setDeleteConfirmText] = useState('');
   const [isDeleting, setIsDeleting] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
+
+  const hasPremium =
+    user?.subscription?.tier === 'premium' &&
+    user?.subscription?.status !== 'none' &&
+    user?.subscription?.status !== 'expired';
+  const tierLabel =
+    user?.subscription?.status === 'trialing'
+      ? 'Premium Trial'
+      : hasPremium
+        ? 'Premium'
+        : 'Free Tier';
+
+  const handleDownloadData = async () => {
+    try {
+      setIsExporting(true);
+      await exportAndShareUserData();
+    } finally {
+      setIsExporting(false);
+    }
+  };
 
   const handleLogout = async () => {
     setLogoutModalVisible(false);
@@ -69,11 +91,32 @@ export const ProfileScreen: React.FC<Props> = ({ navigation }) => {
           <View style={styles.userInfo}>
             <Text style={styles.userName}>{user?.name || 'PulseFit Member'}</Text>
             <Text style={styles.userEmail}>{user?.email}</Text>
-            <View style={styles.levelBadge}>
-              <Text style={styles.levelBadgeText}>Level 1 · Free Tier</Text>
+            <View style={[styles.levelBadge, hasPremium && styles.premiumBadge]}>
+              <Text style={[styles.levelBadgeText, hasPremium && styles.premiumBadgeText]}>
+                Level {user?.level || 1} · {tierLabel}
+              </Text>
             </View>
           </View>
           <ArrowRightIcon size={20} color={colors.textMuted} />
+        </TouchableOpacity>
+
+        {/* Membership / Subscription Card */}
+        <TouchableOpacity
+          style={styles.membershipBanner}
+          activeOpacity={0.85}
+          onPress={() => navigation.navigate(hasPremium ? 'Subscription' : 'Premium')}
+        >
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={styles.membershipTitle}>
+              {hasPremium ? 'PulseFit Premium' : 'Upgrade to PulseFit Premium'}
+            </Text>
+            <Text style={styles.membershipSub}>
+              {hasPremium
+                ? 'Manage plan, billing cycle, or restore purchases'
+                : 'Start your 7-day free trial — adaptive plans & offline mode'}
+            </Text>
+          </View>
+          <ArrowRightIcon size={18} color={colors.primary} />
         </TouchableOpacity>
 
         {/* Settings & Menu List */}
@@ -116,24 +159,54 @@ export const ProfileScreen: React.FC<Props> = ({ navigation }) => {
           <TouchableOpacity
             style={styles.menuItem}
             activeOpacity={0.7}
-            onPress={() =>
-              Alert.alert(
-                'Help & Support',
-                'Need assistance with your workouts or account? Email support@pulsefit.app'
-              )
-            }
+            onPress={() => navigation.navigate('HelpSupport')}
           >
             <Text style={styles.menuItemLabel}>Help & Support</Text>
             <ArrowRightIcon size={18} color={colors.textMuted} />
           </TouchableOpacity>
 
-          <TouchableOpacity style={styles.menuItem}>
+          <TouchableOpacity
+            style={styles.menuItem}
+            activeOpacity={0.7}
+            onPress={() => navigation.navigate('About')}
+          >
+            <Text style={styles.menuItemLabel}>About PulseFit</Text>
+            <ArrowRightIcon size={18} color={colors.textMuted} />
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.menuItem}
+            activeOpacity={0.7}
+            onPress={() => navigation.navigate('RateApp')}
+          >
+            <Text style={styles.menuItemLabel}>Rate PulseFit</Text>
+            <ArrowRightIcon size={18} color={colors.textMuted} />
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.menuItem}
+            activeOpacity={0.7}
+            onPress={() => navigation.navigate('TermsOfService')}
+          >
             <Text style={styles.menuItemLabel}>Terms of Service</Text>
             <ArrowRightIcon size={18} color={colors.textMuted} />
           </TouchableOpacity>
 
-          <TouchableOpacity style={styles.menuItem}>
+          <TouchableOpacity
+            style={styles.menuItem}
+            activeOpacity={0.7}
+            onPress={() => navigation.navigate('PrivacyPolicy')}
+          >
             <Text style={styles.menuItemLabel}>Privacy Policy</Text>
+            <ArrowRightIcon size={18} color={colors.textMuted} />
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.menuItem}
+            activeOpacity={0.7}
+            onPress={() => navigation.navigate('HealthDataNotice')}
+          >
+            <Text style={styles.menuItemLabel}>Health Data Notice</Text>
             <ArrowRightIcon size={18} color={colors.textMuted} />
           </TouchableOpacity>
         </View>
@@ -189,6 +262,17 @@ export const ProfileScreen: React.FC<Props> = ({ navigation }) => {
             <Text style={styles.modalSubtitle}>
               This permanently removes your profile, workout history, and saved plans. You cannot undo this.
             </Text>
+
+            <TouchableOpacity
+              style={styles.downloadFirstBtn}
+              onPress={handleDownloadData}
+              disabled={isExporting}
+              activeOpacity={0.7}
+            >
+              <Text style={styles.downloadFirstText}>
+                {isExporting ? 'Preparing your export...' : 'Download my data first'}
+              </Text>
+            </TouchableOpacity>
 
             <Text style={styles.deletePrompt}>Type DELETE to confirm:</Text>
             <TextInput
@@ -282,6 +366,44 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '600',
     color: colors.textDark,
+  },
+  premiumBadge: {
+    backgroundColor: '#FFF5F5',
+    borderWidth: 1,
+    borderColor: '#FFC9CA',
+  },
+  premiumBadgeText: {
+    color: colors.primary,
+  },
+  membershipBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: '#FFF5F5',
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: '#FFC9CA',
+    paddingHorizontal: 18,
+    paddingVertical: 15,
+  },
+  membershipTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#111111',
+  },
+  membershipSub: {
+    fontSize: 12,
+    color: '#5C5C5C',
+    lineHeight: 17,
+  },
+  downloadFirstBtn: {
+    marginBottom: 14,
+    paddingVertical: 4,
+  },
+  downloadFirstText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: colors.primary,
   },
   menuSection: {
     backgroundColor: colors.surface,

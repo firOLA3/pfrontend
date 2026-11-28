@@ -97,5 +97,63 @@ export const userService = {
       requiresAuth: true,
     });
   },
+
+  async startTrial(
+    plan: 'monthly' | 'yearly',
+    provider?: 'apple' | 'google' | 'sandbox'
+  ): Promise<{ success: boolean; message: string; data: User }> {
+    return apiRequest<{ success: boolean; message: string; data: User }>(
+      '/users/subscription/start-trial',
+      {
+        method: 'POST',
+        body: { plan, provider },
+        requiresAuth: true,
+      }
+    );
+  },
+
+  async changeSubscriptionPlan(
+    plan: 'monthly' | 'yearly'
+  ): Promise<{ success: boolean; message: string; data: User }> {
+    return apiRequest<{ success: boolean; message: string; data: User }>(
+      '/users/subscription/change-plan',
+      {
+        method: 'POST',
+        body: { plan },
+        requiresAuth: true,
+      }
+    );
+  },
+
+  async cancelSubscription(): Promise<{ success: boolean; message: string; data: User }> {
+    return apiRequest<{ success: boolean; message: string; data: User }>(
+      '/users/subscription/cancel',
+      {
+        method: 'POST',
+        body: {},
+        requiresAuth: true,
+      }
+    );
+  },
+
+  async restorePurchases(
+    provider?: 'apple' | 'google' | 'sandbox'
+  ): Promise<{ success: boolean; restored: boolean; message: string; data: User }> {
+    return apiRequest<{ success: boolean; restored: boolean; message: string; data: User }>(
+      '/users/subscription/restore',
+      {
+        method: 'POST',
+        body: { provider },
+        requiresAuth: true,
+      }
+    );
+  },
+
+  async exportUserData(): Promise<{ success: boolean; data: Record<string, any> }> {
+    return apiRequest<{ success: boolean; data: Record<string, any> }>('/users/export', {
+      method: 'GET',
+      requiresAuth: true,
+    });
+  },
 };
 

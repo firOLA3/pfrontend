@@ -40,5 +40,15 @@ export type RootStackParamList = {
   Achievements: undefined;
   Settings: undefined;
   ConnectedDevices: undefined;
+  Premium: undefined;
+  Subscription: undefined;
+  About: undefined;
+  TermsOfService: undefined;
+  PrivacyPolicy: undefined;
+  HealthDataNotice: undefined;
+  HelpSupport: undefined;
+  ContactSupport: { initialTopic?: string } | undefined;
+  RateApp: undefined;
+  SendFeedback: { initialRating?: number } | undefined;
 };
 

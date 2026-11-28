@@ -602,3 +602,119 @@ export const TrashIcon: React.FC<IconProps> = ({ size = 22, color = '#D4161A', s
   </Svg>
 );
 
+// 39. Star Icon (Figma #2427:2099 Rate PulseFit & #2427:2167 Send feedback)
+export const StarIcon: React.FC<IconProps & { filled?: boolean }> = ({
+  size = 32,
+  color = '#FE2E31',
+  filled = false,
+  style,
+}) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" style={style}>
+    <Path
+      d="M12 2.5L14.94 8.46L21.52 9.42L16.76 14.06L17.88 20.61L12 17.52L6.12 20.61L7.24 14.06L2.48 9.42L9.06 8.46L12 2.5Z"
+      fill={filled ? color : 'none'}
+      stroke={color}
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </Svg>
+);
+
+// 40. Premium Crown Icon (Subscription & Premium cards)
+export const CrownIcon: React.FC<IconProps> = ({ size = 22, color = '#FE2E31', style }) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" style={style}>
+    <Path
+      d="M3 18L4.5 7L9.5 11.5L12 5L14.5 11.5L19.5 7L21 18H3Z"
+      stroke={color}
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+    <Path d="M4 20.5H20" stroke={color} strokeWidth="1.8" strokeLinecap="round" />
+  </Svg>
+);
+
+// 41. Shield Check Icon (Trust, Privacy & Health Data Notice)
+export const ShieldCheckIcon: React.FC<IconProps> = ({ size = 22, color = '#FE2E31', style }) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" style={style}>
+    <Path
+      d="M12 3L4 6.5V11.5C4 16.5 7.4 20.8 12 22C16.6 20.8 20 16.5 20 11.5V6.5L12 3Z"
+      stroke={color}
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+    <Path
+      d="M9 12.2L11 14.2L15.2 10"
+      stroke={color}
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </Svg>
+);
+
+// 42. Heart Pulse Icon (Figma #2426:1861 Health Data Notice)
+export const HeartPulseIcon: React.FC<IconProps> = ({ size = 22, color = '#FE2E31', style }) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" style={style}>
+    <Path
+      d="M12 20.5C12 20.5 4 15.2 4 9.2C4 6.4 6.2 4.2 8.9 4.2C10.5 4.2 11.4 5 12 6C12.6 5 13.5 4.2 15.1 4.2C17.8 4.2 20 6.4 20 9.2C20 15.2 12 20.5 12 20.5Z"
+      stroke={color}
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+    <Path
+      d="M7.5 11.2H9.6L10.9 8.5L13 13.6L14.3 11.2H16.5"
+      stroke={color}
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </Svg>
+);
+
+// 43. Scale / Body Measurement Icon (Figma #2426:1861 Weight & body measurements)
+export const ScaleIcon: React.FC<IconProps> = ({ size = 22, color = '#FE2E31', style }) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" style={style}>
+    <Rect x="4" y="4" width="16" height="16" rx="4" stroke={color} strokeWidth="1.8" />
+    <Path
+      d="M8 10C9.2 8.5 10.6 7.8 12 7.8C13.4 7.8 14.8 8.5 16 10"
+      stroke={color}
+      strokeWidth="1.8"
+      strokeLinecap="round"
+    />
+    <Path d="M12 12L14 9.5" stroke={color} strokeWidth="1.8" strokeLinecap="round" />
+  </Svg>
+);
+
+// 44. Footsteps / Activity Icon (Figma #2426:1861 Steps & distance)
+export const StepsIcon: React.FC<IconProps> = ({ size = 22, color = '#FE2E31', style }) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" style={style}>
+    <Path
+      d="M8.5 13.5C7 13.5 6 11.8 6 9.5C6 6.8 7.3 4.5 9 4.5C10.7 4.5 11.5 6.4 11.2 8.8C10.9 11 10 13.5 8.5 13.5Z"
+      stroke={color}
+      strokeWidth="1.8"
+    />
+    <Path
+      d="M15.5 19.5C14 19.5 13.1 17.8 13.1 15.5C13.1 12.8 14.4 10.5 16.1 10.5C17.8 10.5 18.6 12.4 18.3 14.8C18 17 17 19.5 15.5 19.5Z"
+      stroke={color}
+      strokeWidth="1.8"
+    />
+  </Svg>
+);
+
+// 45. Chevron Down Icon (FAQ accordions)
+export const ChevronDownIcon: React.FC<IconProps> = ({ size = 20, color = '#5C5C5C', style }) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" style={style}>
+    <Path
+      d="M6 9L12 15L18 9"
+      stroke={color}
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </Svg>
+);
+

@@ -10,6 +10,7 @@ import {
   TextInput,
   Alert,
   ActivityIndicator,
+  Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -17,6 +18,7 @@ import { RootStackParamList } from '../../types/navigation.types';
 import { useAuth } from '../../context/AuthContext';
 import { userService } from '../../services/user.service';
 import { ArrowRightIcon, CloseIcon } from '../../components/icons';
+import { exportAndShareUserData } from '../../utils/dataExport';
 import { colors, spacing } from '../../theme';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Settings'>;
@@ -74,6 +76,21 @@ export const SettingsScreen: React.FC<Props> = ({ navigation }) => {
   const [deleteModalVisible, setDeleteModalVisible] = useState(false);
   const [deleteInputText, setDeleteInputText] = useState('');
   const [isDeleting, setIsDeleting] = useState(false);
+  const [isExportingData, setIsExportingData] = useState(false);
+
+  const hasPremium =
+    user?.subscription?.tier === 'premium' &&
+    user?.subscription?.status !== 'none' &&
+    user?.subscription?.status !== 'expired';
+
+  const handleDownloadData = async () => {
+    try {
+      setIsExportingData(true);
+      await exportAndShareUserData();
+    } finally {
+      setIsExportingData(false);
+    }
+  };
 
   const handleLogout = () => {
     Alert.alert(
@@ -232,6 +249,37 @@ export const SettingsScreen: React.FC<Props> = ({ navigation }) => {
 
             <TouchableOpacity
               style={styles.actionRow}
+              onPress={() => navigation.navigate(hasPremium ? 'Subscription' : 'Premium')}
+              activeOpacity={0.7}
+            >
+              <Text style={styles.rowTitle}>
+                {hasPremium ? 'Manage Subscription' : 'PulseFit Premium'}
+              </Text>
+              <ArrowRightIcon size={18} color="#999999" />
+            </TouchableOpacity>
+
+            <View style={styles.divider} />
+
+            <TouchableOpacity
+              style={styles.actionRow}
+              onPress={handleDownloadData}
+              disabled={isExportingData}
+              activeOpacity={0.7}
+            >
+              <Text style={styles.rowTitle}>
+                {isExportingData ? 'Preparing Your Data...' : 'Download My Data'}
+              </Text>
+              {isExportingData ? (
+                <ActivityIndicator size="small" color="#FE2E31" />
+              ) : (
+                <ArrowRightIcon size={18} color="#999999" />
+              )}
+            </TouchableOpacity>
+
+            <View style={styles.divider} />
+
+            <TouchableOpacity
+              style={styles.actionRow}
               onPress={handleLogout}
               activeOpacity={0.7}
             >
@@ -290,6 +338,17 @@ export const SettingsScreen: React.FC<Props> = ({ navigation }) => {
               You cannot undo this action.
             </Text>
 
+            <TouchableOpacity
+              style={styles.downloadDataLinkBtn}
+              onPress={handleDownloadData}
+              disabled={isExportingData}
+              activeOpacity={0.7}
+            >
+              <Text style={styles.downloadDataLinkText}>
+                {isExportingData ? 'Preparing data export...' : 'Download my data first'}
+              </Text>
+            </TouchableOpacity>
+
             {/* Input Label (Figma #2420:1337) */}
             <Text style={styles.confirmLabel}>Type DELETE to confirm</Text>
             <TextInput
@@ -303,7 +362,9 @@ export const SettingsScreen: React.FC<Props> = ({ navigation }) => {
             />
 
             <Text style={styles.subNote}>
-              If you subscribed, cancel in your Apple ID settings first.
+              {Platform.OS === 'ios'
+                ? 'If you subscribed, cancel in your Apple ID settings first.'
+                : 'If you subscribed, cancel in your Google Play subscriptions first.'}
             </Text>
 
             {/* Confirm Button */}
@@ -501,7 +562,16 @@ const styles = StyleSheet.create({
     color: '#666666',
     textAlign: 'center',
     lineHeight: 18,
-    marginBottom: 20,
+    marginBottom: 14,
+  },
+  downloadDataLinkBtn: {
+    marginBottom: 18,
+    paddingVertical: 4,
+  },
+  downloadDataLinkText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#FE2E31',
   },
   confirmLabel: {
     fontSize: 13,

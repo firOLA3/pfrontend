@@ -53,6 +53,15 @@ export interface User {
     quietHoursStart: string;
     quietHoursEnd: string;
   };
+  subscription?: {
+    tier: 'free' | 'premium';
+    plan: 'monthly' | 'yearly' | null;
+    status: 'none' | 'trialing' | 'active' | 'canceled' | 'expired';
+    trialStartedAt?: string;
+    trialEndsAt?: string;
+    renewsAt?: string;
+    provider?: 'apple' | 'google' | 'sandbox' | null;
+  };
   role: 'user' | 'admin';
   createdAt: string;
   updatedAt: string;

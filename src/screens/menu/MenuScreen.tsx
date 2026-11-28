@@ -6,6 +6,7 @@ import {
   ScrollView,
   TouchableOpacity,
   Alert,
+  Share,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -26,6 +27,7 @@ import {
   HelpCircleIcon,
   LogoutIcon,
   ArrowRightIcon,
+  CrownIcon,
 } from '../../components/icons';
 import { colors } from '../../theme';
 
@@ -73,26 +75,29 @@ export const MenuScreen: React.FC<Props> = ({ navigation }) => {
         navigation.navigate('Settings');
         break;
       case 'about':
-        Alert.alert(
-          'About PulseFit',
-          'PulseFit v1.0.0\nTrain smarter with personalized plans, adaptive progression, and full-fidelity workouts.'
-        );
+        navigation.navigate('About');
         break;
       case 'connected-devices':
         navigation.navigate('ConnectedDevices');
         break;
       case 'invite-friends':
-        Alert.alert(
-          'Invite Friends',
-          'Share PulseFit with your workout buddies! Link copied to clipboard.'
-        );
+        Share.share({
+          title: 'Join me on PulseFit',
+          message:
+            'Train smarter with PulseFit! Personalized workouts, daily streaks, and guided progression.',
+        }).catch(() => {});
         break;
       case 'help':
-        Alert.alert(
-          'Help & Support',
-          'Reach out anytime to support@pulsefit.app for questions, feedback, or coaching inquiries.'
-        );
+        navigation.navigate('HelpSupport');
         break;
+      case 'subscription': {
+        const hasPremium =
+          user?.subscription?.tier === 'premium' &&
+          user?.subscription?.status !== 'none' &&
+          user?.subscription?.status !== 'expired';
+        navigation.navigate(hasPremium ? 'Subscription' : 'Premium');
+        break;
+      }
       default:
         // Feedback alert for future sub-screens
         Alert.alert(
@@ -242,6 +247,28 @@ export const MenuScreen: React.FC<Props> = ({ navigation }) => {
           <TouchableOpacity
             style={styles.menuItem}
             activeOpacity={0.7}
+            onPress={() => handleItemPress('subscription')}
+          >
+            <View style={styles.menuItemLeft}>
+              <CrownIcon size={22} color="#FE2E31" />
+              <Text style={styles.menuItemText}>
+                {user?.subscription?.tier === 'premium' && user?.subscription?.status !== 'expired'
+                  ? 'Subscription'
+                  : 'Upgrade to Premium'}
+              </Text>
+            </View>
+            <Text style={[styles.badgeCountText, { color: '#FE2E31', fontWeight: '600' }]}>
+              {user?.subscription?.status === 'trialing'
+                ? 'Free trial'
+                : user?.subscription?.tier === 'premium' && user?.subscription?.status !== 'expired'
+                  ? 'Active'
+                  : '7 days free'}
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.menuItem}
+            activeOpacity={0.7}
             onPress={() => handleItemPress('about')}
           >
             <View style={styles.menuItemLeft}>
@@ -286,7 +313,7 @@ export const MenuScreen: React.FC<Props> = ({ navigation }) => {
 
         {/* Version info footer */}
         <View style={styles.versionFooter}>
-          <Text style={styles.versionText}>PulseFit v1.0.0 (Build 42)</Text>
+          <Text style={styles.versionText}>PulseFit Version 1.0.0 (100)</Text>
         </View>
       </ScrollView>
     </SafeAreaView>
