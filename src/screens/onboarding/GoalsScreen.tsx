@@ -12,6 +12,7 @@ import { OnboardingStackParamList } from '../../types/navigation.types';
 import { colors, spacing } from '../../theme';
 import { userService } from '../../services/user.service';
 import { useAuth } from '../../context/AuthContext';
+import { useAppPreferences } from '../../context/PreferencesContext';
 import { CheckIcon } from '../../components/icons';
 
 type Props = NativeStackScreenProps<OnboardingStackParamList, 'Goals'>;
@@ -33,6 +34,7 @@ const GOALS_LIST: GoalItem[] = [
 
 export const GoalsScreen: React.FC<Props> = ({ navigation }) => {
   const { updateUser } = useAuth();
+  const { themeColors } = useAppPreferences();
   const [selectedGoals, setSelectedGoals] = useState<string[]>(['build_muscle']);
 
   const toggleGoal = (id: string) => {
@@ -62,13 +64,16 @@ export const GoalsScreen: React.FC<Props> = ({ navigation }) => {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={[styles.container, { backgroundColor: themeColors.background }]}>
       <View style={styles.header}>
-        <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
-          <Text style={styles.backButtonText}>←</Text>
+        <TouchableOpacity
+          style={[styles.backButton, { backgroundColor: themeColors.surfaceSecondary }]}
+          onPress={() => navigation.goBack()}
+        >
+          <Text style={[styles.backButtonText, { color: themeColors.textPrimary }]}>←</Text>
         </TouchableOpacity>
         {/* Progress indicator: Step 1 of 5 */}
-        <View style={styles.progressBarContainer}>
+        <View style={[styles.progressBarContainer, { backgroundColor: themeColors.surfaceSecondary }]}>
           <View style={[styles.progressBar, { width: '20%' }]} />
         </View>
         <View style={{ width: 40 }} />
@@ -76,8 +81,12 @@ export const GoalsScreen: React.FC<Props> = ({ navigation }) => {
 
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         <View style={styles.titleBlock}>
-          <Text style={styles.title}>What are your fitness goals?</Text>
-          <Text style={styles.subtitle}>Choose one or more</Text>
+          <Text style={[styles.title, { color: themeColors.textPrimary }]}>
+            What are your fitness goals?
+          </Text>
+          <Text style={[styles.subtitle, { color: themeColors.textSecondary }]}>
+            Choose one or more
+          </Text>
         </View>
 
         <View style={styles.list}>
@@ -86,20 +95,35 @@ export const GoalsScreen: React.FC<Props> = ({ navigation }) => {
             return (
               <TouchableOpacity
                 key={goal.id}
-                style={[styles.card, isSelected && styles.cardSelected]}
+                style={[
+                  styles.card,
+                  { backgroundColor: themeColors.surface, borderColor: themeColors.border },
+                  isSelected && {
+                    borderColor: themeColors.primary,
+                    backgroundColor: themeColors.primarySoft,
+                  },
+                ]}
                 onPress={() => toggleGoal(goal.id)}
                 activeOpacity={0.85}
               >
                 <View style={styles.cardLeft}>
                   <Text style={styles.emoji}>{goal.emoji}</Text>
                   <View>
-                    <Text style={[styles.cardTitle, isSelected && styles.cardTitleSelected]}>
+                    <Text style={[styles.cardTitle, { color: themeColors.textPrimary }]}>
                       {goal.title}
                     </Text>
-                    <Text style={styles.cardSubtitle}>{goal.subtitle}</Text>
+                    <Text style={[styles.cardSubtitle, { color: themeColors.textSecondary }]}>
+                      {goal.subtitle}
+                    </Text>
                   </View>
                 </View>
-                <View style={[styles.checkbox, isSelected && styles.checkboxSelected]}>
+                <View
+                  style={[
+                    styles.checkbox,
+                    { borderColor: themeColors.border },
+                    isSelected && styles.checkboxSelected,
+                  ]}
+                >
                   {isSelected && <CheckIcon size={12} color="#FFFFFF" />}
                 </View>
               </TouchableOpacity>
@@ -119,7 +143,7 @@ export const GoalsScreen: React.FC<Props> = ({ navigation }) => {
         </TouchableOpacity>
 
         <TouchableOpacity onPress={handleSkip} style={styles.skipButton}>
-          <Text style={styles.skipText}>Skip for now</Text>
+          <Text style={[styles.skipText, { color: themeColors.textSecondary }]}>Skip for now</Text>
         </TouchableOpacity>
       </View>
     </SafeAreaView>

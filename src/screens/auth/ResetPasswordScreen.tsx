@@ -14,6 +14,7 @@ import {
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { AuthStackParamList } from '../../types/navigation.types';
 import { useAuth } from '../../context/AuthContext';
+import { useAppPreferences } from '../../context/PreferencesContext';
 import { colors, spacing } from '../../theme';
 
 type Props = NativeStackScreenProps<AuthStackParamList, 'ResetPassword'>;
@@ -21,6 +22,7 @@ type Props = NativeStackScreenProps<AuthStackParamList, 'ResetPassword'>;
 export const ResetPasswordScreen: React.FC<Props> = ({ navigation, route }) => {
   const { email } = route.params;
   const { resetPassword } = useAuth();
+  const { themeColors } = useAppPreferences();
 
   const [code, setCode] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -52,33 +54,46 @@ export const ResetPasswordScreen: React.FC<Props> = ({ navigation, route }) => {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={[styles.container, { backgroundColor: themeColors.background }]}>
       <KeyboardAvoidingView
         style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <View style={styles.content}>
           <TouchableOpacity
-            style={styles.backButton}
+            style={[styles.backButton, { backgroundColor: themeColors.surfaceSecondary }]}
             onPress={() => navigation.goBack()}
           >
-            <Text style={styles.backButtonText}>←</Text>
+            <Text style={[styles.backButtonText, { color: themeColors.textPrimary }]}>←</Text>
           </TouchableOpacity>
 
           <View style={styles.headerBlock}>
-            <Text style={styles.title}>Reset your password</Text>
-            <Text style={styles.subtitle}>
-              Enter the 6-digit code sent to <Text style={styles.emailText}>{email}</Text> and your new password.
+            <Text style={[styles.title, { color: themeColors.textPrimary }]}>
+              Reset your password
+            </Text>
+            <Text style={[styles.subtitle, { color: themeColors.textSecondary }]}>
+              Enter the 6-digit code sent to{' '}
+              <Text style={[styles.emailText, { color: themeColors.textPrimary }]}>{email}</Text> and
+              your new password.
             </Text>
           </View>
 
           <View style={styles.form}>
             <View style={styles.inputGroup}>
-              <Text style={styles.inputLabel}>6-Digit Code</Text>
+              <Text style={[styles.inputLabel, { color: themeColors.textPrimary }]}>
+                6-Digit Code
+              </Text>
               <TextInput
-                style={styles.input}
+                style={[
+                  styles.input,
+                  {
+                    backgroundColor: themeColors.surface,
+                    borderColor: themeColors.border,
+                    color: themeColors.textPrimary,
+                  },
+                ]}
                 placeholder="123456"
-                placeholderTextColor={colors.textMuted}
+                placeholderTextColor={themeColors.textMuted}
                 value={code}
                 onChangeText={setCode}
                 keyboardType="number-pad"
@@ -87,11 +102,20 @@ export const ResetPasswordScreen: React.FC<Props> = ({ navigation, route }) => {
             </View>
 
             <View style={styles.inputGroup}>
-              <Text style={styles.inputLabel}>New Password</Text>
+              <Text style={[styles.inputLabel, { color: themeColors.textPrimary }]}>
+                New Password
+              </Text>
               <TextInput
-                style={styles.input}
+                style={[
+                  styles.input,
+                  {
+                    backgroundColor: themeColors.surface,
+                    borderColor: themeColors.border,
+                    color: themeColors.textPrimary,
+                  },
+                ]}
                 placeholder="At least 8 characters"
-                placeholderTextColor={colors.textMuted}
+                placeholderTextColor={themeColors.textMuted}
                 value={newPassword}
                 onChangeText={setNewPassword}
                 secureTextEntry

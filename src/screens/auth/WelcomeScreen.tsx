@@ -12,6 +12,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { AuthStackParamList } from '../../types/navigation.types';
+import { useAppPreferences } from '../../context/PreferencesContext';
 import { colors, typography, spacing } from '../../theme';
 
 const { width, height } = Dimensions.get('window');
@@ -19,9 +20,11 @@ const { width, height } = Dimensions.get('window');
 type Props = NativeStackScreenProps<AuthStackParamList, 'Welcome'>;
 
 export const WelcomeScreen: React.FC<Props> = ({ navigation }) => {
+  const { isDark, themeColors } = useAppPreferences();
+
   return (
-    <SafeAreaView style={styles.container}>
-      <StatusBar barStyle="dark-content" />
+    <SafeAreaView style={[styles.container, { backgroundColor: themeColors.background }]}>
+      <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
 
       {/* Hero Image Section with Soft Background */}
       <View style={styles.imageContainer}>
@@ -30,9 +33,13 @@ export const WelcomeScreen: React.FC<Props> = ({ navigation }) => {
           style={styles.heroImage}
           resizeMode="cover"
         />
-        {/* Figma Linear Gradient Fade to White */}
+        {/* Linear Gradient Fade to Theme Background */}
         <LinearGradient
-          colors={['rgba(255,255,255,0)', 'rgba(255,255,255,0.85)', '#FFFFFF']}
+          colors={
+            isDark
+              ? ['rgba(15,15,18,0)', 'rgba(15,15,18,0.85)', themeColors.background]
+              : ['rgba(255,255,255,0)', 'rgba(255,255,255,0.85)', '#FFFFFF']
+          }
           style={styles.gradientOverlay}
         />
       </View>
@@ -41,11 +48,13 @@ export const WelcomeScreen: React.FC<Props> = ({ navigation }) => {
       <View style={styles.contentContainer}>
         {/* Brand & Heading */}
         <View style={styles.headerBlock}>
-          <Text style={styles.brandTitle}>
+          <Text style={[styles.brandTitle, { color: themeColors.textPrimary }]}>
             Pulse<Text style={styles.brandTitleAccent}>Fit</Text>
           </Text>
-          <Text style={styles.tagline}>Stronger Body.{'\n'}Better You</Text>
-          <Text style={styles.subtitle}>
+          <Text style={[styles.tagline, { color: themeColors.textPrimary }]}>
+            Stronger Body.{'\n'}Better You
+          </Text>
+          <Text style={[styles.subtitle, { color: themeColors.textSecondary }]}>
             Personalized workouts built for your lifestyle.
           </Text>
         </View>
@@ -61,11 +70,13 @@ export const WelcomeScreen: React.FC<Props> = ({ navigation }) => {
           </TouchableOpacity>
 
           <TouchableOpacity
-            style={styles.secondaryButton}
+            style={[styles.secondaryButton, { backgroundColor: themeColors.primaryLight }]}
             activeOpacity={0.85}
             onPress={() => navigation.navigate('SignIn')}
           >
-            <Text style={styles.secondaryButtonText}>Sign In</Text>
+            <Text style={[styles.secondaryButtonText, { color: themeColors.textPrimary }]}>
+              Sign In
+            </Text>
           </TouchableOpacity>
         </View>
       </View>

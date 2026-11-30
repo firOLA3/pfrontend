@@ -820,3 +820,29 @@ export const BlockIcon: React.FC<IconProps> = ({ size = 20, color = '#FE2E31', s
   </Svg>
 );
 
+// 54. Filter Sliders Icon (Explore filters)
+export const FilterIcon: React.FC<IconProps> = ({ size = 18, color = '#111111', style }) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" style={style}>
+    <Path
+      d="M4 6H20M7 12H17M10 18H14"
+      stroke={color}
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </Svg>
+);
+
+// 55. Offline Download Icon
+export const DownloadIcon: React.FC<IconProps> = ({ size = 18, color = '#111111', style }) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" style={style}>
+    <Path
+      d="M12 4V15M12 15L7.5 10.5M12 15L16.5 10.5M4 19H20"
+      stroke={color}
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </Svg>
+);
+

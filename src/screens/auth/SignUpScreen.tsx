@@ -15,6 +15,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { AuthStackParamList } from '../../types/navigation.types';
 import { useAuth } from '../../context/AuthContext';
+import { useAppPreferences } from '../../context/PreferencesContext';
 import { SocialAuthButtons } from '../../components/auth/SocialAuthButtons';
 import { colors, typography, spacing } from '../../theme';
 
@@ -22,6 +23,7 @@ type Props = NativeStackScreenProps<AuthStackParamList, 'SignUp'>;
 
 export const SignUpScreen: React.FC<Props> = ({ navigation }) => {
   const { signup } = useAuth();
+  const { themeColors } = useAppPreferences();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -49,7 +51,7 @@ export const SignUpScreen: React.FC<Props> = ({ navigation }) => {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={[styles.container, { backgroundColor: themeColors.background }]}>
       <KeyboardAvoidingView
         style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -60,15 +62,17 @@ export const SignUpScreen: React.FC<Props> = ({ navigation }) => {
         >
           {/* Header */}
           <TouchableOpacity
-            style={styles.backButton}
+            style={[styles.backButton, { backgroundColor: themeColors.surfaceSecondary }]}
             onPress={() => navigation.goBack()}
           >
-            <Text style={styles.backButtonText}>←</Text>
+            <Text style={[styles.backButtonText, { color: themeColors.textPrimary }]}>←</Text>
           </TouchableOpacity>
 
           <View style={styles.headerBlock}>
-            <Text style={styles.title}>Create your account</Text>
-            <Text style={styles.subtitle}>
+            <Text style={[styles.title, { color: themeColors.textPrimary }]}>
+              Create your account
+            </Text>
+            <Text style={[styles.subtitle, { color: themeColors.textSecondary }]}>
               Save your plan and track progress on any device.
             </Text>
           </View>
@@ -76,11 +80,18 @@ export const SignUpScreen: React.FC<Props> = ({ navigation }) => {
           {/* Form */}
           <View style={styles.form}>
             <View style={styles.inputGroup}>
-              <Text style={styles.inputLabel}>Name</Text>
+              <Text style={[styles.inputLabel, { color: themeColors.textPrimary }]}>Name</Text>
               <TextInput
-                style={styles.input}
+                style={[
+                  styles.input,
+                  {
+                    backgroundColor: themeColors.surface,
+                    borderColor: themeColors.border,
+                    color: themeColors.textPrimary,
+                  },
+                ]}
                 placeholder="Your full name"
-                placeholderTextColor={colors.textMuted}
+                placeholderTextColor={themeColors.textMuted}
                 value={name}
                 onChangeText={setName}
                 autoCapitalize="words"
@@ -88,11 +99,18 @@ export const SignUpScreen: React.FC<Props> = ({ navigation }) => {
             </View>
 
             <View style={styles.inputGroup}>
-              <Text style={styles.inputLabel}>Email</Text>
+              <Text style={[styles.inputLabel, { color: themeColors.textPrimary }]}>Email</Text>
               <TextInput
-                style={styles.input}
-                placeholder="alex@example.com"
-                placeholderTextColor={colors.textMuted}
+                style={[
+                  styles.input,
+                  {
+                    backgroundColor: themeColors.surface,
+                    borderColor: themeColors.border,
+                    color: themeColors.textPrimary,
+                  },
+                ]}
+                placeholder="you@example.com"
+                placeholderTextColor={themeColors.textMuted}
                 value={email}
                 onChangeText={setEmail}
                 keyboardType="email-address"
@@ -102,11 +120,18 @@ export const SignUpScreen: React.FC<Props> = ({ navigation }) => {
             </View>
 
             <View style={styles.inputGroup}>
-              <Text style={styles.inputLabel}>Password</Text>
+              <Text style={[styles.inputLabel, { color: themeColors.textPrimary }]}>Password</Text>
               <TextInput
-                style={styles.input}
+                style={[
+                  styles.input,
+                  {
+                    backgroundColor: themeColors.surface,
+                    borderColor: themeColors.border,
+                    color: themeColors.textPrimary,
+                  },
+                ]}
                 placeholder="At least 8 characters"
-                placeholderTextColor={colors.textMuted}
+                placeholderTextColor={themeColors.textMuted}
                 value={password}
                 onChangeText={setPassword}
                 secureTextEntry
@@ -126,7 +151,7 @@ export const SignUpScreen: React.FC<Props> = ({ navigation }) => {
               )}
             </TouchableOpacity>
 
-            <Text style={styles.termsNotice}>
+            <Text style={[styles.termsNotice, { color: themeColors.textSecondary }]}>
               By creating an account you agree to PulseFit’s{' '}
               <Text
                 style={{ color: colors.primary, fontWeight: '600' }}
@@ -149,7 +174,9 @@ export const SignUpScreen: React.FC<Props> = ({ navigation }) => {
 
           {/* Footer */}
           <View style={styles.footer}>
-            <Text style={styles.footerText}>Already have an account? </Text>
+            <Text style={[styles.footerText, { color: themeColors.textSecondary }]}>
+              Already have an account?{' '}
+            </Text>
             <TouchableOpacity onPress={() => navigation.navigate('SignIn')}>
               <Text style={styles.footerLink}>Sign In</Text>
             </TouchableOpacity>

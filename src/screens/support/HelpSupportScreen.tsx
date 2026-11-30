@@ -11,6 +11,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../../types/navigation.types';
 import { ScreenHeader } from '../../components/common/ScreenHeader';
+import { useAppPreferences } from '../../context/PreferencesContext';
 import {
   ArrowRightIcon,
   ChevronDownIcon,
@@ -73,6 +74,7 @@ const HELP_FAQS: HelpFaqItem[] = [
 ];
 
 export const HelpSupportScreen: React.FC<Props> = ({ navigation }) => {
+  const { themeColors, t } = useAppPreferences();
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedTopic, setSelectedTopic] = useState<string | null>(null);
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
@@ -95,8 +97,8 @@ export const HelpSupportScreen: React.FC<Props> = ({ navigation }) => {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
-      <ScreenHeader title="Help and support" />
+    <SafeAreaView style={[styles.container, { backgroundColor: themeColors.background }]}>
+      <ScreenHeader title={t('helpSupportTitle')} />
 
       <ScrollView
         contentContainerStyle={styles.scrollContent}
@@ -104,26 +106,36 @@ export const HelpSupportScreen: React.FC<Props> = ({ navigation }) => {
         keyboardShouldPersistTaps="handled"
       >
         {/* Search Bar (Figma #2420:840) */}
-        <View style={styles.searchBar}>
-          <SearchIcon size={18} color="#5C5C5C" />
+        <View
+          style={[
+            styles.searchBar,
+            { backgroundColor: themeColors.surfaceSecondary, borderColor: themeColors.border },
+          ]}
+        >
+          <SearchIcon size={18} color={themeColors.textMuted} />
           <TextInput
-            style={styles.searchInput}
+            style={[styles.searchInput, { color: themeColors.textHeading }]}
             placeholder="Search help articles"
-            placeholderTextColor="#7A7A7A"
+            placeholderTextColor={themeColors.textMuted}
             value={searchQuery}
             onChangeText={setSearchQuery}
             returnKeyType="search"
           />
           {searchQuery.length > 0 ? (
             <TouchableOpacity onPress={() => setSearchQuery('')} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-              <CloseIcon size={16} color="#5C5C5C" />
+              <CloseIcon size={16} color={themeColors.textMuted} />
             </TouchableOpacity>
           ) : null}
         </View>
 
         {/* Popular Topics */}
-        <Text style={styles.sectionHeading}>POPULAR TOPICS</Text>
-        <View style={styles.topicsCard}>
+        <Text style={[styles.sectionHeading, { color: themeColors.textMuted }]}>POPULAR TOPICS</Text>
+        <View
+          style={[
+            styles.topicsCard,
+            { backgroundColor: themeColors.surface, borderColor: themeColors.border },
+          ]}
+        >
           {POPULAR_TOPICS.map((topic, idx) => {
             const isActive = selectedTopic === topic;
             return (
@@ -133,12 +145,20 @@ export const HelpSupportScreen: React.FC<Props> = ({ navigation }) => {
                   onPress={() => setSelectedTopic(isActive ? null : topic)}
                   activeOpacity={0.7}
                 >
-                  <Text style={[styles.topicLabel, isActive && styles.topicLabelActive]}>
+                  <Text
+                    style={[
+                      styles.topicLabel,
+                      { color: themeColors.textHeading },
+                      isActive && styles.topicLabelActive,
+                    ]}
+                  >
                     {topic}
                   </Text>
-                  <ArrowRightIcon size={16} color={isActive ? '#FE2E31' : '#888888'} />
+                  <ArrowRightIcon size={16} color={isActive ? '#FE2E31' : themeColors.textMuted} />
                 </TouchableOpacity>
-                {idx < POPULAR_TOPICS.length - 1 ? <View style={styles.divider} /> : null}
+                {idx < POPULAR_TOPICS.length - 1 ? (
+                  <View style={[styles.divider, { backgroundColor: themeColors.border }]} />
+                ) : null}
               </React.Fragment>
             );
           })}
@@ -146,7 +166,9 @@ export const HelpSupportScreen: React.FC<Props> = ({ navigation }) => {
 
         {/* Frequently Asked */}
         <View style={styles.faqSectionHeader}>
-          <Text style={styles.sectionHeading}>FREQUENTLY ASKED</Text>
+          <Text style={[styles.sectionHeading, { color: themeColors.textMuted }]}>
+            FREQUENTLY ASKED
+          </Text>
           {selectedTopic ? (
             <TouchableOpacity onPress={() => setSelectedTopic(null)}>
               <Text style={styles.clearFilterText}>Show all</Text>
@@ -156,9 +178,16 @@ export const HelpSupportScreen: React.FC<Props> = ({ navigation }) => {
 
         <View style={styles.faqList}>
           {filteredFaqs.length === 0 ? (
-            <View style={styles.emptyCard}>
-              <Text style={styles.emptyTitle}>No matching help articles</Text>
-              <Text style={styles.emptySub}>
+            <View
+              style={[
+                styles.emptyCard,
+                { backgroundColor: themeColors.surface, borderColor: themeColors.border },
+              ]}
+            >
+              <Text style={[styles.emptyTitle, { color: themeColors.textHeading }]}>
+                No matching help articles
+              </Text>
+              <Text style={[styles.emptySub, { color: themeColors.textMuted }]}>
                 Try another search keyword or contact support directly below.
               </Text>
             </View>
@@ -168,17 +197,26 @@ export const HelpSupportScreen: React.FC<Props> = ({ navigation }) => {
               return (
                 <TouchableOpacity
                   key={faq.id}
-                  style={styles.faqCard}
+                  style={[
+                    styles.faqCard,
+                    { backgroundColor: themeColors.surface, borderColor: themeColors.border },
+                  ]}
                   onPress={() => toggleFaq(faq.id)}
                   activeOpacity={0.85}
                 >
                   <View style={styles.faqHeaderRow}>
-                    <Text style={styles.faqQuestion}>{faq.question}</Text>
+                    <Text style={[styles.faqQuestion, { color: themeColors.textHeading }]}>
+                      {faq.question}
+                    </Text>
                     <View style={{ transform: [{ rotate: expanded ? '180deg' : '0deg' }] }}>
-                      <ChevronDownIcon size={18} color="#5C5C5C" />
+                      <ChevronDownIcon size={18} color={themeColors.textMuted} />
                     </View>
                   </View>
-                  {expanded ? <Text style={styles.faqAnswer}>{faq.answer}</Text> : null}
+                  {expanded ? (
+                    <Text style={[styles.faqAnswer, { color: themeColors.textSecondary }]}>
+                      {faq.answer}
+                    </Text>
+                  ) : null}
                 </TouchableOpacity>
               );
             })
@@ -192,15 +230,20 @@ export const HelpSupportScreen: React.FC<Props> = ({ navigation }) => {
             onPress={() => navigation.navigate('ContactSupport')}
             activeOpacity={0.88}
           >
-            <Text style={styles.primaryButtonText}>Contact support</Text>
+            <Text style={styles.primaryButtonText}>{t('contactSupportTitle')}</Text>
           </TouchableOpacity>
 
           <TouchableOpacity
-            style={styles.secondaryButton}
+            style={[
+              styles.secondaryButton,
+              { backgroundColor: themeColors.surface, borderColor: themeColors.border },
+            ]}
             onPress={() => navigation.navigate('SendFeedback')}
             activeOpacity={0.85}
           >
-            <Text style={styles.secondaryButtonText}>Send feedback</Text>
+            <Text style={[styles.secondaryButtonText, { color: themeColors.textHeading }]}>
+              {t('sendFeedbackTitle')}
+            </Text>
           </TouchableOpacity>
         </View>
       </ScrollView>

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -13,7 +13,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../../types/navigation.types';
 import { useAuth } from '../../context/AuthContext';
-import { userService } from '../../services/user.service';
+import { useAppPreferences } from '../../context/PreferencesContext';
+import { billingService, PlanPricingOption } from '../../services/billing.service';
 import { ScreenHeader } from '../../components/common/ScreenHeader';
 import { CheckIcon, CrownIcon, PulseFitLogoIcon } from '../../components/icons';
 
@@ -26,9 +27,9 @@ const PREMIUM_FEATURES = [
   'Offline workouts',
 ];
 
-const PLAN_DETAILS = {
+const INITIAL_PLANS: Record<'yearly' | 'monthly', PlanPricingOption & { title: string; badge?: string }> = {
   yearly: {
-    id: 'yearly' as const,
+    id: 'yearly',
     title: 'Yearly',
     badge: 'BEST VALUE',
     sublabel: '$5.00 per month',
@@ -36,7 +37,7 @@ const PLAN_DETAILS = {
     renewalNote: '$59.99 per year',
   },
   monthly: {
-    id: 'monthly' as const,
+    id: 'monthly',
     title: 'Monthly',
     badge: undefined,
     sublabel: 'Cancel any time',
@@ -47,29 +48,52 @@ const PLAN_DETAILS = {
 
 export const PremiumScreen: React.FC<Props> = ({ navigation }) => {
   const { user, updateUser } = useAuth();
+  const { themeColors } = useAppPreferences();
   const [selectedPlan, setSelectedPlan] = useState<'yearly' | 'monthly'>('yearly');
+  const [plans, setPlans] = useState(INITIAL_PLANS);
+  const [liveBillingActive, setLiveBillingActive] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [restoring, setRestoring] = useState(false);
   const [trialStarted, setTrialStarted] = useState(false);
+
+  useEffect(() => {
+    let mounted = true;
+    billingService.getPlanPricing(user?.id).then((res) => {
+      if (!mounted) return;
+      setLiveBillingActive(res.liveStoreLoaded);
+      setPlans({
+        yearly: { ...INITIAL_PLANS.yearly, ...res.plans.yearly },
+        monthly: { ...INITIAL_PLANS.monthly, ...res.plans.monthly },
+      });
+    });
+    return () => {
+      mounted = false;
+    };
+  }, [user?.id]);
 
   const isAlreadyPremium =
     user?.subscription?.tier === 'premium' &&
     (user.subscription.status === 'trialing' || user.subscription.status === 'active');
 
   const storeName = Platform.OS === 'ios' ? 'Apple ID' : 'Google Play';
-  const activeDetails = PLAN_DETAILS[selectedPlan];
+  const activeDetails = plans[selectedPlan];
 
   const handleStartTrial = async () => {
     try {
       setSubmitting(true);
-      const res = await userService.startTrial(selectedPlan, 'sandbox');
-      if (res.success && res.data) {
-        updateUser(res.data);
+      const res = await billingService.purchasePlan(
+        selectedPlan,
+        user?.id,
+        activeDetails.pkg
+      );
+      if (res.cancelled) return;
+      if (res.user) {
+        updateUser(res.user);
         setTrialStarted(true);
       }
     } catch (err: any) {
       Alert.alert(
-        'Could Not Start Trial',
+        'Purchase Unavailable',
         err?.message || 'Unable to start your 7-day free trial right now.'
       );
     } finally {
@@ -80,11 +104,9 @@ export const PremiumScreen: React.FC<Props> = ({ navigation }) => {
   const handleRestore = async () => {
     try {
       setRestoring(true);
-      const res = await userService.restorePurchases(
-        Platform.OS === 'ios' ? 'apple' : 'google'
-      );
-      if (res.data) {
-        updateUser(res.data);
+      const res = await billingService.restorePurchases(user?.id);
+      if (res.user) {
+        updateUser(res.user);
       }
       Alert.alert(res.restored ? 'Purchases Restored' : 'No Active Purchases', res.message);
       if (res.restored) {
@@ -108,24 +130,38 @@ export const PremiumScreen: React.FC<Props> = ({ navigation }) => {
   // Trial Started Confirmation View (Figma #2426:1622)
   if (trialStarted) {
     return (
-      <SafeAreaView style={styles.container}>
+      <SafeAreaView style={[styles.container, { backgroundColor: themeColors.background }]}>
         <View style={styles.celebrationContainer}>
-          <View style={styles.celebrationBadge}>
+          <View
+            style={[
+              styles.celebrationBadge,
+              { backgroundColor: themeColors.primarySoft, borderColor: themeColors.primaryBorder },
+            ]}
+          >
             <PulseFitLogoIcon width={54} height={32} color="#FE2E31" />
           </View>
 
-          <Text style={styles.celebrationTitle}>Your free trial has started</Text>
-          <Text style={styles.celebrationBody}>
+          <Text style={[styles.celebrationTitle, { color: themeColors.textHeading }]}>
+            Your free trial has started
+          </Text>
+          <Text style={[styles.celebrationBody, { color: themeColors.textSecondary }]}>
             Enjoy 7 days of PulseFit Premium. We’ll remind you 2 days before it ends, then it’s{' '}
             {activeDetails.renewalNote}.
           </Text>
 
-          <View style={styles.previewNoticeBox}>
-            <Text style={styles.previewNoticeText}>
-              Preview mode active: your Premium entitlement is saved to your PulseFit account with no
-              card charge during testing.
-            </Text>
-          </View>
+          {!liveBillingActive ? (
+            <View
+              style={[
+                styles.previewNoticeBox,
+                { backgroundColor: themeColors.primarySoft, borderColor: themeColors.primaryBorder },
+              ]}
+            >
+              <Text style={[styles.previewNoticeText, { color: themeColors.textMuted }]}>
+                Preview mode active: your Premium entitlement is saved to your PulseFit account with
+                no card charge during testing.
+              </Text>
+            </View>
+          ) : null}
 
           <View style={styles.celebrationActions}>
             <TouchableOpacity
@@ -151,24 +187,28 @@ export const PremiumScreen: React.FC<Props> = ({ navigation }) => {
 
   // Paywall View (Figma #2426:1366)
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={[styles.container, { backgroundColor: themeColors.background }]}>
       <ScreenHeader />
 
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        <Text style={styles.heroTitle}>Unlock PulseFit Premium</Text>
-        <Text style={styles.heroSubtitle}>Train smarter with plans built around you.</Text>
+        <Text style={[styles.heroTitle, { color: themeColors.textHeading }]}>
+          Unlock PulseFit Premium
+        </Text>
+        <Text style={[styles.heroSubtitle, { color: themeColors.textMuted }]}>
+          Train smarter with plans built around you.
+        </Text>
 
         {/* Feature Checklist */}
         <View style={styles.featureList}>
           {PREMIUM_FEATURES.map((feature) => (
             <View key={feature} style={styles.featureRow}>
-              <View style={styles.featureCheckCircle}>
+              <View style={[styles.featureCheckCircle, { backgroundColor: themeColors.primarySoft }]}>
                 <CheckIcon size={14} color="#FE2E31" />
               </View>
-              <Text style={styles.featureText}>{feature}</Text>
+              <Text style={[styles.featureText, { color: themeColors.textHeading }]}>{feature}</Text>
             </View>
           ))}
         </View>
@@ -176,41 +216,59 @@ export const PremiumScreen: React.FC<Props> = ({ navigation }) => {
         {/* Plan Selector Cards (Figma #2426:1430 & #2426:1444) */}
         <View style={styles.planCards}>
           {(['yearly', 'monthly'] as const).map((planKey) => {
-            const plan = PLAN_DETAILS[planKey];
+            const plan = plans[planKey];
             const isSelected = selectedPlan === planKey;
             return (
               <TouchableOpacity
                 key={plan.id}
-                style={[styles.planCard, isSelected && styles.planCardSelected]}
+                style={[
+                  styles.planCard,
+                  {
+                    backgroundColor: isSelected ? themeColors.primarySoft : themeColors.surface,
+                    borderColor: isSelected ? themeColors.primary : themeColors.border,
+                  },
+                ]}
                 onPress={() => setSelectedPlan(plan.id)}
                 activeOpacity={0.85}
               >
                 <View style={styles.planLeftCol}>
                   <View style={styles.planTitleRow}>
-                    <Text style={styles.planTitle}>{plan.title}</Text>
+                    <Text style={[styles.planTitle, { color: themeColors.textHeading }]}>
+                      {plan.title}
+                    </Text>
                     {plan.badge ? (
                       <View style={styles.bestValueBadge}>
                         <Text style={styles.bestValueText}>{plan.badge}</Text>
                       </View>
                     ) : null}
                   </View>
-                  <Text style={styles.planSublabel}>{plan.sublabel}</Text>
+                  <Text style={[styles.planSublabel, { color: themeColors.textMuted }]}>
+                    {plan.sublabel}
+                  </Text>
                 </View>
 
-                <Text style={styles.planPrice}>{plan.priceText}</Text>
+                <Text style={[styles.planPrice, { color: themeColors.textHeading }]}>
+                  {plan.priceText}
+                </Text>
               </TouchableOpacity>
             );
           })}
         </View>
 
-        {/* Sandbox Billing Transparency Card */}
-        <View style={styles.sandboxCard}>
-          <CrownIcon size={18} color="#FE2E31" />
-          <Text style={styles.sandboxText}>
-            Preview entitlement: starting the 7-day trial unlocks Premium features immediately without
-            requiring store billing setup.
-          </Text>
-        </View>
+        {/* Billing Mode Card (Live Store vs Preview Mode) */}
+        {!liveBillingActive ? (
+          <View
+            style={[
+              styles.sandboxCard,
+              { backgroundColor: themeColors.primarySoft, borderColor: themeColors.primaryBorder },
+            ]}
+          >
+            <CrownIcon size={18} color="#FE2E31" />
+            <Text style={[styles.sandboxText, { color: themeColors.textMuted }]}>
+              Preview entitlement active until {storeName} RevenueCat SDK keys are configured in `.env.local`.
+            </Text>
+          </View>
+        ) : null}
 
         {/* Active Premium Banner / Main CTA */}
         {isAlreadyPremium ? (
@@ -236,24 +294,24 @@ export const PremiumScreen: React.FC<Props> = ({ navigation }) => {
           </TouchableOpacity>
         )}
 
-        <Text style={styles.billingFootnote}>
+        <Text style={[styles.billingFootnote, { color: themeColors.textMuted }]}>
           Then {activeDetails.renewalNote}. Cancel any time in your {storeName} settings.
         </Text>
 
         {/* Footer Utility Links */}
         <View style={styles.footerLinks}>
           <TouchableOpacity onPress={handleRestore} disabled={restoring} activeOpacity={0.7}>
-            <Text style={styles.footerLinkText}>
+            <Text style={[styles.footerLinkText, { color: themeColors.textMuted }]}>
               {restoring ? 'Restoring...' : 'Restore purchases'}
             </Text>
           </TouchableOpacity>
-          <Text style={styles.footerDot}>·</Text>
+          <Text style={[styles.footerDot, { color: themeColors.textMuted }]}>·</Text>
           <TouchableOpacity onPress={() => navigation.navigate('TermsOfService')} activeOpacity={0.7}>
-            <Text style={styles.footerLinkText}>Terms</Text>
+            <Text style={[styles.footerLinkText, { color: themeColors.textMuted }]}>Terms</Text>
           </TouchableOpacity>
-          <Text style={styles.footerDot}>·</Text>
+          <Text style={[styles.footerDot, { color: themeColors.textMuted }]}>·</Text>
           <TouchableOpacity onPress={() => navigation.navigate('PrivacyPolicy')} activeOpacity={0.7}>
-            <Text style={styles.footerLinkText}>Privacy</Text>
+            <Text style={[styles.footerLinkText, { color: themeColors.textMuted }]}>Privacy</Text>
           </TouchableOpacity>
         </View>
       </ScrollView>

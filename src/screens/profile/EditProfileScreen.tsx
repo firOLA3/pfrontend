@@ -19,6 +19,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../../types/navigation.types';
 import { useAuth } from '../../context/AuthContext';
+import { useAppPreferences } from '../../context/PreferencesContext';
 import { userService } from '../../services/user.service';
 import { UserAvatar } from '../../components/common/UserAvatar';
 import {
@@ -70,6 +71,7 @@ type Props = NativeStackScreenProps<RootStackParamList, 'EditProfile'>;
 
 export const EditProfileScreen: React.FC<Props> = ({ navigation }) => {
   const { user, updateUser } = useAuth();
+  const { themeColors, t } = useAppPreferences();
 
   const [name, setName] = useState(user?.name || '');
   const [username, setUsername] = useState(user?.username || (user?.name ? user.name.toLowerCase().replace(/\s+/g, '') : ''));
@@ -286,11 +288,11 @@ export const EditProfileScreen: React.FC<Props> = ({ navigation }) => {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={[styles.container, { backgroundColor: themeColors.background }]}>
       {/* Top Header Bar (Figma #2426:1469) */}
-      <View style={styles.header}>
+      <View style={[styles.header, { borderBottomColor: themeColors.border }]}>
         <TouchableOpacity
-          style={styles.backButton}
+          style={[styles.backButton, { backgroundColor: themeColors.surfaceSecondary }]}
           onPress={() => {
             if (navigation.canGoBack()) {
               navigation.goBack();
@@ -301,10 +303,12 @@ export const EditProfileScreen: React.FC<Props> = ({ navigation }) => {
           activeOpacity={0.7}
         >
           <View style={{ transform: [{ rotate: '180deg' }] }}>
-            <ArrowRightIcon size={20} color="#111111" />
+            <ArrowRightIcon size={20} color={themeColors.textHeading} />
           </View>
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Edit profile</Text>
+        <Text style={[styles.headerTitle, { color: themeColors.textHeading }]}>
+          {t('editProfileTitle')}
+        </Text>
         <TouchableOpacity
           onPress={handleSave}
           disabled={isSaving}
@@ -314,7 +318,7 @@ export const EditProfileScreen: React.FC<Props> = ({ navigation }) => {
           {isSaving ? (
             <ActivityIndicator size="small" color="#FE2E31" />
           ) : (
-            <Text style={styles.headerSaveText}>Save</Text>
+            <Text style={styles.headerSaveText}>{t('save')}</Text>
           )}
         </TouchableOpacity>
       </View>
@@ -366,13 +370,20 @@ export const EditProfileScreen: React.FC<Props> = ({ navigation }) => {
           <View style={styles.formSection}>
             {/* Field 1: Full name */}
             <View style={styles.fieldGroup}>
-              <Text style={styles.fieldLabel}>Full name</Text>
+              <Text style={[styles.fieldLabel, { color: themeColors.textHeading }]}>Full name</Text>
               <TextInput
-                style={styles.input}
+                style={[
+                  styles.input,
+                  {
+                    backgroundColor: themeColors.surface,
+                    borderColor: themeColors.border,
+                    color: themeColors.textHeading,
+                  },
+                ]}
                 value={name}
                 onChangeText={setName}
                 placeholder="Your full name"
-                placeholderTextColor="#999999"
+                placeholderTextColor={themeColors.textMuted}
                 autoCapitalize="words"
               />
             </View>
@@ -380,9 +391,11 @@ export const EditProfileScreen: React.FC<Props> = ({ navigation }) => {
             {/* Field 2: Username */}
             <View style={styles.fieldGroup}>
               <View style={styles.labelRow}>
-                <Text style={styles.fieldLabel}>Username</Text>
+                <Text style={[styles.fieldLabel, { color: themeColors.textHeading }]}>Username</Text>
                 {isCheckingUsername && (
-                  <Text style={styles.hintChecking}>Checking...</Text>
+                  <Text style={[styles.hintChecking, { color: themeColors.textMuted }]}>
+                    Checking...
+                  </Text>
                 )}
                 {!isCheckingUsername && usernameAvailable === true && (
                   <Text style={styles.hintAvailable}>Available</Text>
@@ -394,13 +407,18 @@ export const EditProfileScreen: React.FC<Props> = ({ navigation }) => {
               <TextInput
                 style={[
                   styles.input,
+                  {
+                    backgroundColor: themeColors.surface,
+                    borderColor: themeColors.border,
+                    color: themeColors.textHeading,
+                  },
                   usernameAvailable === false && styles.inputError,
                   usernameAvailable === true && styles.inputSuccess,
                 ]}
                 value={username}
                 onChangeText={(val) => setUsername(val.startsWith('@') ? val : `@${val}`)}
-                placeholder="@alexfit"
-                placeholderTextColor="#999999"
+                placeholder="@username"
+                placeholderTextColor={themeColors.textMuted}
                 autoCapitalize="none"
                 autoCorrect={false}
               />
@@ -408,25 +426,43 @@ export const EditProfileScreen: React.FC<Props> = ({ navigation }) => {
 
             {/* Field 3: Email */}
             <View style={styles.fieldGroup}>
-              <Text style={styles.fieldLabel}>Email address</Text>
+              <Text style={[styles.fieldLabel, { color: themeColors.textHeading }]}>
+                Email address
+              </Text>
               <TextInput
-                style={[styles.input, styles.inputDisabled]}
+                style={[
+                  styles.input,
+                  styles.inputDisabled,
+                  {
+                    backgroundColor: themeColors.surfaceSecondary,
+                    borderColor: themeColors.border,
+                    color: themeColors.textMuted,
+                  },
+                ]}
                 value={email}
                 editable={false}
-                placeholder="alex.johnson@gmail.com"
-                placeholderTextColor="#999999"
+                placeholder="you@example.com"
+                placeholderTextColor={themeColors.textMuted}
               />
             </View>
 
             {/* Field 4: Bio */}
             <View style={styles.fieldGroup}>
-              <Text style={styles.fieldLabel}>Bio</Text>
+              <Text style={[styles.fieldLabel, { color: themeColors.textHeading }]}>Bio</Text>
               <TextInput
-                style={[styles.input, styles.bioInput]}
+                style={[
+                  styles.input,
+                  styles.bioInput,
+                  {
+                    backgroundColor: themeColors.surface,
+                    borderColor: themeColors.border,
+                    color: themeColors.textHeading,
+                  },
+                ]}
                 value={bio}
                 onChangeText={setBio}
                 placeholder="Fitness enthusiast. Always pushing for a better me."
-                placeholderTextColor="#999999"
+                placeholderTextColor={themeColors.textMuted}
                 multiline
                 numberOfLines={3}
                 textAlignVertical="top"
@@ -458,19 +494,23 @@ export const EditProfileScreen: React.FC<Props> = ({ navigation }) => {
         onRequestClose={() => setPhotoSheetVisible(false)}
       >
         <TouchableWithoutFeedback onPress={() => setPhotoSheetVisible(false)}>
-          <View style={styles.sheetBackdrop}>
+          <View style={[styles.sheetBackdrop, { backgroundColor: themeColors.overlay }]}>
             <TouchableWithoutFeedback>
-              <View style={styles.sheetContainer}>
-                <View style={styles.sheetHandle} />
-                <Text style={styles.sheetTitle}>Profile photo</Text>
+              <View style={[styles.sheetContainer, { backgroundColor: themeColors.surface }]}>
+                <View style={[styles.sheetHandle, { backgroundColor: themeColors.border }]} />
+                <Text style={[styles.sheetTitle, { color: themeColors.textHeading }]}>
+                  Profile photo
+                </Text>
 
                 <TouchableOpacity
                   style={styles.sheetRow}
                   activeOpacity={0.7}
                   onPress={() => handlePickPhoto('camera')}
                 >
-                  <CameraIcon size={22} color="#111111" />
-                  <Text style={styles.sheetRowText}>Take photo</Text>
+                  <CameraIcon size={22} color={themeColors.textHeading} />
+                  <Text style={[styles.sheetRowText, { color: themeColors.textHeading }]}>
+                    Take photo
+                  </Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity
@@ -478,8 +518,10 @@ export const EditProfileScreen: React.FC<Props> = ({ navigation }) => {
                   activeOpacity={0.7}
                   onPress={() => handlePickPhoto('library')}
                 >
-                  <PhotoLibraryIcon size={22} color="#111111" />
-                  <Text style={styles.sheetRowText}>Choose from library</Text>
+                  <PhotoLibraryIcon size={22} color={themeColors.textHeading} />
+                  <Text style={[styles.sheetRowText, { color: themeColors.textHeading }]}>
+                    Choose from library
+                  </Text>
                 </TouchableOpacity>
 
                 {Boolean(avatarUri) && (
@@ -496,11 +538,13 @@ export const EditProfileScreen: React.FC<Props> = ({ navigation }) => {
                 )}
 
                 <TouchableOpacity
-                  style={styles.sheetCancelBtn}
+                  style={[styles.sheetCancelBtn, { backgroundColor: themeColors.surfaceSecondary }]}
                   activeOpacity={0.8}
                   onPress={() => setPhotoSheetVisible(false)}
                 >
-                  <Text style={styles.sheetCancelText}>Cancel</Text>
+                  <Text style={[styles.sheetCancelText, { color: themeColors.textHeading }]}>
+                    {t('cancel')}
+                  </Text>
                 </TouchableOpacity>
               </View>
             </TouchableWithoutFeedback>

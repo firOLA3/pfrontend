@@ -14,6 +14,7 @@ import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../../types/navigation.types';
 import { workoutService } from '../../services/workout.service';
 import { IPlan, IScheduledDay } from '../../types/workout.types';
+import { useAppPreferences } from '../../context/PreferencesContext';
 import {
   ArrowRightIcon,
   PlayIcon,
@@ -37,6 +38,7 @@ const DAY_ORDER: Record<string, number> = {
 };
 
 export const MyPlanScreen: React.FC<Props> = ({ navigation }) => {
+  const { themeColors, t } = useAppPreferences();
   const [plan, setPlan] = useState<IPlan | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [refreshing, setRefreshing] = useState<boolean>(false);
@@ -102,11 +104,11 @@ export const MyPlanScreen: React.FC<Props> = ({ navigation }) => {
     : 'Intermediate';
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={[styles.container, { backgroundColor: themeColors.background }]}>
       {/* Header */}
-      <View style={styles.header}>
+      <View style={[styles.header, { borderBottomColor: themeColors.border }]}>
         <TouchableOpacity
-          style={styles.backButton}
+          style={[styles.backButton, { backgroundColor: themeColors.surfaceSecondary }]}
           onPress={() => {
             if (navigation.canGoBack()) {
               navigation.goBack();
@@ -117,10 +119,12 @@ export const MyPlanScreen: React.FC<Props> = ({ navigation }) => {
           activeOpacity={0.7}
         >
           <View style={{ transform: [{ rotate: '180deg' }] }}>
-            <ArrowRightIcon size={20} color="#111111" />
+            <ArrowRightIcon size={20} color={themeColors.textHeading} />
           </View>
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>My Plan</Text>
+        <Text style={[styles.headerTitle, { color: themeColors.textHeading }]}>
+          {t('myPlanTitle')}
+        </Text>
         <TouchableOpacity
           onPress={handleRegenerate}
           disabled={isRegenerating}
@@ -138,7 +142,9 @@ export const MyPlanScreen: React.FC<Props> = ({ navigation }) => {
       {loading && !refreshing ? (
         <View style={styles.centerContainer}>
           <ActivityIndicator size="large" color="#FE2E31" />
-          <Text style={styles.loadingText}>Loading your training schedule...</Text>
+          <Text style={[styles.loadingText, { color: themeColors.textSecondary }]}>
+            Loading your training schedule...
+          </Text>
         </View>
       ) : (
         <ScrollView
@@ -154,35 +160,56 @@ export const MyPlanScreen: React.FC<Props> = ({ navigation }) => {
           }
         >
           {/* Plan Summary Card */}
-          <View style={styles.summaryCard}>
+          <View
+            style={[
+              styles.summaryCard,
+              { backgroundColor: themeColors.primarySoft, borderColor: themeColors.primaryBorder },
+            ]}
+          >
             <View style={styles.summaryTopRow}>
-              <View style={styles.iconCircle}>
+              <View style={[styles.iconCircle, { backgroundColor: themeColors.surface }]}>
                 <PlanIcon size={22} color="#FE2E31" />
               </View>
               <View style={styles.summaryTextCol}>
-                <Text style={styles.summaryTitle}>Personalized Schedule</Text>
-                <Text style={styles.summarySubtitle}>
+                <Text style={[styles.summaryTitle, { color: themeColors.textHeading }]}>
+                  Personalized Schedule
+                </Text>
+                <Text style={[styles.summarySubtitle, { color: themeColors.textSecondary }]}>
                   {plan?.sessionsPerWeek || 3} workouts planned this week
                 </Text>
               </View>
             </View>
 
             <View style={styles.badgeRow}>
-              <View style={styles.pillBadge}>
+              <View
+                style={[
+                  styles.pillBadge,
+                  { backgroundColor: themeColors.surface, borderColor: themeColors.primaryBorder },
+                ]}
+              >
                 <LevelIcon size={12} color="#FE2E31" style={{ marginRight: 4 }} />
-                <Text style={styles.pillText}>{levelText}</Text>
+                <Text style={[styles.pillText, { color: themeColors.textHeading }]}>{levelText}</Text>
               </View>
               {plan?.preferredTime && (
-                <View style={styles.pillBadge}>
+                <View
+                  style={[
+                    styles.pillBadge,
+                    { backgroundColor: themeColors.surface, borderColor: themeColors.primaryBorder },
+                  ]}
+                >
                   <TimeIcon size={12} color="#FE2E31" style={{ marginRight: 4 }} />
-                  <Text style={styles.pillText}>{plan.preferredTime}</Text>
+                  <Text style={[styles.pillText, { color: themeColors.textHeading }]}>
+                    {plan.preferredTime}
+                  </Text>
                 </View>
               )}
             </View>
           </View>
 
           {/* Schedule Days List */}
-          <Text style={styles.sectionHeading}>Weekly Schedule</Text>
+          <Text style={[styles.sectionHeading, { color: themeColors.textHeading }]}>
+            Weekly Schedule
+          </Text>
 
           <View style={styles.daysList}>
             {scheduleDays.map((day: IScheduledDay, idx: number) => {
@@ -192,21 +219,27 @@ export const MyPlanScreen: React.FC<Props> = ({ navigation }) => {
                   key={idx}
                   style={[
                     styles.dayCard,
-                    isRest ? styles.restCard : styles.workoutCard,
+                    isRest
+                      ? { backgroundColor: themeColors.surfaceSecondary, borderColor: themeColors.border }
+                      : { backgroundColor: themeColors.surface, borderColor: themeColors.primaryBorder },
                   ]}
                 >
                   <View style={styles.dayHeaderRow}>
-                    <Text style={styles.dayName}>{day.dayName}</Text>
+                    <Text style={[styles.dayName, { color: themeColors.textHeading }]}>
+                      {day.dayName}
+                    </Text>
                     <View
                       style={[
                         styles.statusBadge,
-                        isRest ? styles.restBadge : styles.workoutBadge,
+                        isRest
+                          ? { backgroundColor: themeColors.border }
+                          : { backgroundColor: themeColors.primarySoft },
                       ]}
                     >
                       <Text
                         style={[
                           styles.statusText,
-                          isRest ? styles.restText : styles.workoutText,
+                          isRest ? { color: themeColors.textMuted } : styles.workoutText,
                         ]}
                       >
                         {isRest ? 'Rest Day' : 'Workout'}
@@ -215,25 +248,38 @@ export const MyPlanScreen: React.FC<Props> = ({ navigation }) => {
                   </View>
 
                   {isRest ? (
-                    <Text style={styles.restDescription}>
+                    <Text style={[styles.restDescription, { color: themeColors.textMuted }]}>
                       Rest and recovery. Drink plenty of water and allow your muscles to rebuild.
                     </Text>
                   ) : (
                     <View style={styles.workoutBody}>
-                      <Text style={styles.workoutTitle} numberOfLines={1}>
+                      <Text
+                        style={[styles.workoutTitle, { color: themeColors.textHeading }]}
+                        numberOfLines={1}
+                      >
                         {day.workoutTitle || 'Full Body Burn'}
                       </Text>
 
                       <View style={styles.workoutPillRow}>
-                        <View style={styles.statPill}>
+                        <View
+                          style={[
+                            styles.statPill,
+                            { backgroundColor: themeColors.surfaceSecondary, borderColor: themeColors.border },
+                          ]}
+                        >
                           <TimeIcon size={11} color="#FE2E31" style={{ marginRight: 3 }} />
-                          <Text style={styles.statPillText}>
+                          <Text style={[styles.statPillText, { color: themeColors.textHeading }]}>
                             {day.durationMinutes || 45} min
                           </Text>
                         </View>
-                        <View style={styles.statPill}>
+                        <View
+                          style={[
+                            styles.statPill,
+                            { backgroundColor: themeColors.surfaceSecondary, borderColor: themeColors.border },
+                          ]}
+                        >
                           <CaloriesIcon size={11} color="#FE2E31" style={{ marginRight: 3 }} />
-                          <Text style={styles.statPillText}>
+                          <Text style={[styles.statPillText, { color: themeColors.textHeading }]}>
                             {day.estimatedCalories || 320} kcal
                           </Text>
                         </View>
@@ -241,7 +287,10 @@ export const MyPlanScreen: React.FC<Props> = ({ navigation }) => {
 
                       <View style={styles.buttonRow}>
                         <TouchableOpacity
-                          style={styles.previewBtn}
+                          style={[
+                            styles.previewBtn,
+                            { backgroundColor: themeColors.background, borderColor: themeColors.border },
+                          ]}
                           activeOpacity={0.8}
                           onPress={() =>
                             navigation.navigate('WorkoutPreview', {
@@ -250,7 +299,9 @@ export const MyPlanScreen: React.FC<Props> = ({ navigation }) => {
                             })
                           }
                         >
-                          <Text style={styles.previewBtnText}>Details</Text>
+                          <Text style={[styles.previewBtnText, { color: themeColors.textHeading }]}>
+                            Details
+                          </Text>
                         </TouchableOpacity>
 
                         <TouchableOpacity
@@ -264,7 +315,7 @@ export const MyPlanScreen: React.FC<Props> = ({ navigation }) => {
                             })
                           }
                         >
-                          <PlayIcon size={18} color="#FE2E31" />
+                          <PlayIcon size={18} color="#FFFFFF" />
                           <Text style={styles.startBtnText}>Start</Text>
                         </TouchableOpacity>
                       </View>

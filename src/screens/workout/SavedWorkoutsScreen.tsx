@@ -13,6 +13,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../../types/navigation.types';
 import { workoutService } from '../../services/workout.service';
+import { useAppPreferences } from '../../context/PreferencesContext';
 import { IWorkout } from '../../types/workout.types';
 import { colors } from '../../theme';
 import {
@@ -25,6 +26,7 @@ import {
 type Props = NativeStackScreenProps<RootStackParamList, 'SavedWorkouts'>;
 
 export const SavedWorkoutsScreen: React.FC<Props> = ({ navigation }) => {
+  const { themeColors, t } = useAppPreferences();
   const [savedWorkouts, setSavedWorkouts] = useState<IWorkout[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [refreshing, setRefreshing] = useState<boolean>(false);
@@ -81,21 +83,24 @@ export const SavedWorkoutsScreen: React.FC<Props> = ({ navigation }) => {
 
   const renderWorkoutItem = ({ item }: { item: IWorkout }) => (
     <TouchableOpacity
-      style={styles.card}
+      style={[
+        styles.card,
+        { backgroundColor: themeColors.surface, borderColor: themeColors.border },
+      ]}
       activeOpacity={0.85}
       onPress={() => handleWorkoutPress(item)}
     >
       {/* Category / Icon Block */}
-      <View style={styles.thumbnail}>
+      <View style={[styles.thumbnail, { backgroundColor: themeColors.primarySoft }]}>
         <FlameIcon size={24} />
       </View>
 
       {/* Info Block (Figma #2342:1303) */}
       <View style={styles.cardInfo}>
-        <Text style={styles.cardTitle} numberOfLines={1}>
+        <Text style={[styles.cardTitle, { color: themeColors.textHeading }]} numberOfLines={1}>
           {item.title}
         </Text>
-        <Text style={styles.cardSubtitle}>
+        <Text style={[styles.cardSubtitle, { color: themeColors.textSecondary }]}>
           {item.durationMinutes} min · {capitalize(item.difficulty)} · {item.estimatedCalories} kcal
         </Text>
       </View>
@@ -114,9 +119,16 @@ export const SavedWorkoutsScreen: React.FC<Props> = ({ navigation }) => {
 
   const renderEmptyOrFooter = () => (
     <View style={styles.emptyContainer}>
-      <View style={styles.emptyCard}>
-        <Text style={styles.emptyTitle}>Find more to save</Text>
-        <Text style={styles.emptySubtitle}>
+      <View
+        style={[
+          styles.emptyCard,
+          { backgroundColor: themeColors.surface, borderColor: themeColors.border },
+        ]}
+      >
+        <Text style={[styles.emptyTitle, { color: themeColors.textHeading }]}>
+          Find more to save
+        </Text>
+        <Text style={[styles.emptySubtitle, { color: themeColors.textSecondary }]}>
           Tap the bookmark on any workout to keep it here.
         </Text>
         <TouchableOpacity
@@ -133,9 +145,12 @@ export const SavedWorkoutsScreen: React.FC<Props> = ({ navigation }) => {
   );
 
   return (
-    <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
+    <SafeAreaView
+      style={[styles.container, { backgroundColor: themeColors.background }]}
+      edges={['top', 'bottom']}
+    >
       {/* Header (Figma #2392:3911 & #2342:1274) */}
-      <View style={styles.header}>
+      <View style={[styles.header, { borderBottomColor: themeColors.border }]}>
         <TouchableOpacity
           style={styles.backButton}
           onPress={() => {
@@ -148,12 +163,14 @@ export const SavedWorkoutsScreen: React.FC<Props> = ({ navigation }) => {
           hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
           activeOpacity={0.7}
         >
-          <BackArrowIcon size={24} color="#111111" />
+          <BackArrowIcon size={24} color={themeColors.textHeading} />
         </TouchableOpacity>
 
         <View style={styles.headerCenter}>
-          <Text style={styles.headerTitle}>Saved</Text>
-          <Text style={styles.headerSubtitle}>
+          <Text style={[styles.headerTitle, { color: themeColors.textHeading }]}>
+            {t('savedWorkoutsTitle')}
+          </Text>
+          <Text style={[styles.headerSubtitle, { color: themeColors.textSecondary }]}>
             {savedWorkouts.length} {savedWorkouts.length === 1 ? 'saved workout' : 'saved workouts'}
           </Text>
         </View>
@@ -163,7 +180,7 @@ export const SavedWorkoutsScreen: React.FC<Props> = ({ navigation }) => {
 
       {loading && !refreshing ? (
         <View style={styles.loaderCenter}>
-          <ActivityIndicator size="large" color={colors.primary} />
+          <ActivityIndicator size="large" color={themeColors.primary} />
         </View>
       ) : (
         <FlatList
@@ -176,7 +193,7 @@ export const SavedWorkoutsScreen: React.FC<Props> = ({ navigation }) => {
             <RefreshControl
               refreshing={refreshing}
               onRefresh={onRefresh}
-              tintColor={colors.primary}
+              tintColor={themeColors.primary}
             />
           }
           ListFooterComponent={renderEmptyOrFooter}

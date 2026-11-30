@@ -10,11 +10,17 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
-import { CompositeScreenProps } from '@react-navigation/native';
+import { CompositeScreenProps, useFocusEffect } from '@react-navigation/native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { MainTabParamList, RootStackParamList } from '../../types/navigation.types';
 import { useAuth } from '../../context/AuthContext';
-import { workoutService, ISessionRecord } from '../../services/workout.service';
+import { useAppPreferences } from '../../context/PreferencesContext';
+import {
+  workoutService,
+  ISessionRecord,
+  ProgressBucket,
+  ProgressRange,
+} from '../../services/workout.service';
 import { colors, spacing } from '../../theme';
 import {
   FlameIcon,
@@ -32,17 +38,40 @@ type TimeTab = 'Week' | 'Month' | 'Year';
 
 export const ProgressScreen: React.FC<Props> = ({ navigation }) => {
   const { user } = useAuth();
+  const { themeColors, t } = useAppPreferences();
   const [activeTab, setActiveTab] = useState<TimeTab>('Week');
   const [recentSessions, setRecentSessions] = useState<ISessionRecord[]>([]);
+  const [periodTotals, setPeriodTotals] = useState<{
+    workouts: number;
+    calories: number;
+    minutes: number;
+  } | null>(null);
+  const [deltaPercent, setDeltaPercent] = useState<number>(0);
+  const [buckets, setBuckets] = useState<ProgressBucket[]>([]);
+  const [selectedBucketIdx, setSelectedBucketIdx] = useState<number | null>(null);
   const [loading, setLoading] = useState<boolean>(false);
   const [refreshing, setRefreshing] = useState<boolean>(false);
 
-  const fetchRecentSessions = useCallback(async () => {
+  const rangeParam: ProgressRange =
+    activeTab === 'Month' ? 'month' : activeTab === 'Year' ? 'year' : 'week';
+
+  const fetchProgressData = useCallback(async () => {
     try {
       setLoading(true);
-      const res = await workoutService.getSessions(1, 4);
-      if (res.success && Array.isArray(res.data)) {
-        setRecentSessions(res.data);
+      const [sessRes, statsRes] = await Promise.allSettled([
+        workoutService.getSessions(1, 4),
+        workoutService.getSessionStats(rangeParam),
+      ]);
+
+      if (sessRes.status === 'fulfilled' && sessRes.value.success && Array.isArray(sessRes.value.data)) {
+        setRecentSessions(sessRes.value.data);
+      }
+
+      if (statsRes.status === 'fulfilled' && statsRes.value.success && statsRes.value.data) {
+        setPeriodTotals(statsRes.value.data.totals);
+        setDeltaPercent(statsRes.value.data.deltaPercent || 0);
+        setBuckets(statsRes.value.data.buckets || []);
+        setSelectedBucketIdx(null);
       }
     } catch {
       // Quiet fallback
@@ -50,21 +79,25 @@ export const ProgressScreen: React.FC<Props> = ({ navigation }) => {
       setLoading(false);
       setRefreshing(false);
     }
-  }, []);
+  }, [rangeParam]);
 
-  useEffect(() => {
-    fetchRecentSessions();
-  }, [fetchRecentSessions]);
+  useFocusEffect(
+    useCallback(() => {
+      fetchProgressData();
+    }, [fetchProgressData])
+  );
 
   const onRefresh = () => {
     setRefreshing(true);
-    fetchRecentSessions();
+    fetchProgressData();
   };
 
-  const totalWorkouts = user?.stats?.totalWorkouts || recentSessions.length || 0;
-  const totalCalories = user?.stats?.totalCalories || 0;
-  const totalMinutes = user?.stats?.totalMinutes || 0;
-  const streakDays = (user?.stats as any)?.streakDays || (totalWorkouts > 0 ? 1 : 0);
+  const lifetimeWorkouts = user?.stats?.totalWorkouts || recentSessions.length || 0;
+  const totalWorkouts = periodTotals?.workouts ?? lifetimeWorkouts;
+  const totalCalories = periodTotals?.calories ?? (user?.stats?.totalCalories || 0);
+  const totalMinutes = periodTotals?.minutes ?? (user?.stats?.totalMinutes || 0);
+  const streakDays = (user?.stats as any)?.streakDays || (lifetimeWorkouts > 0 ? 1 : 0);
+  const maxBarCal = Math.max(100, ...buckets.map((b) => b.calories || 0));
 
   const formatHoursMinutes = (totalMins: number) => {
     const hours = Math.floor(totalMins / 60);
@@ -84,24 +117,35 @@ export const ProgressScreen: React.FC<Props> = ({ navigation }) => {
   };
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
+    <SafeAreaView style={[styles.container, { backgroundColor: themeColors.background }]} edges={['top']}>
       {/* Header (Figma #2174:1771) */}
-      <View style={styles.header}>
-        <Text style={styles.title}>Progress</Text>
+      <View style={[styles.header, { borderBottomColor: themeColors.border }]}>
+        <Text style={[styles.title, { color: themeColors.textHeading }]}>{t('progressTitle')}</Text>
 
         {/* Time Tabs (Week, Month, Year) */}
-        <View style={styles.tabContainer}>
+        <View style={[styles.tabContainer, { backgroundColor: themeColors.surfaceSecondary }]}>
           {(['Week', 'Month', 'Year'] as TimeTab[]).map((tab) => {
             const isSelected = activeTab === tab;
+            const tabLabel =
+              tab === 'Week' ? t('weekLabel') : tab === 'Month' ? t('monthLabel') : t('yearLabel');
             return (
               <TouchableOpacity
                 key={tab}
-                style={[styles.tabButton, isSelected && styles.tabButtonActive]}
+                style={[
+                  styles.tabButton,
+                  isSelected && [styles.tabButtonActive, { backgroundColor: themeColors.surface }],
+                ]}
                 onPress={() => setActiveTab(tab)}
                 activeOpacity={0.8}
               >
-                <Text style={[styles.tabText, isSelected && styles.tabTextActive]}>
-                  {tab}
+                <Text
+                  style={[
+                    styles.tabText,
+                    { color: themeColors.textSecondary },
+                    isSelected && { color: themeColors.textHeading, fontWeight: '700' },
+                  ]}
+                >
+                  {tabLabel}
                 </Text>
               </TouchableOpacity>
             );
@@ -116,18 +160,20 @@ export const ProgressScreen: React.FC<Props> = ({ navigation }) => {
           <RefreshControl
             refreshing={refreshing}
             onRefresh={onRefresh}
-            tintColor={colors.primary}
+            tintColor={themeColors.primary}
           />
         }
       >
-        {totalWorkouts === 0 ? (
+        {lifetimeWorkouts === 0 ? (
           // Figma Empty State (#2353:2301)
           <View style={styles.emptyContainer}>
-            <View style={styles.emptyIconCircle}>
-              <ProgressTabIcon size={32} color={colors.primary} />
+            <View style={[styles.emptyIconCircle, { backgroundColor: themeColors.primarySoft }]}>
+              <ProgressTabIcon size={32} color={themeColors.primary} />
             </View>
-            <Text style={styles.emptyTitle}>Your progress starts here</Text>
-            <Text style={styles.emptySubtitle}>
+            <Text style={[styles.emptyTitle, { color: themeColors.textHeading }]}>
+              Your progress starts here
+            </Text>
+            <Text style={[styles.emptySubtitle, { color: themeColors.textSecondary }]}>
               Finish your first workout and your stats, streaks and badges will show up here.
             </Text>
             <TouchableOpacity
@@ -144,42 +190,171 @@ export const ProgressScreen: React.FC<Props> = ({ navigation }) => {
             {/* 4 Stat Metric Grid */}
             <View style={styles.gridContainer}>
               {/* Box 1: Workouts Completed */}
-              <View style={styles.statBox}>
-                <Text style={styles.statBoxLabel}>Workout</Text>
-                <Text style={styles.statBoxValue}>{totalWorkouts}</Text>
-                <Text style={styles.statBoxSub}>Completed</Text>
+              <View
+                style={[
+                  styles.statBox,
+                  { backgroundColor: themeColors.surface, borderColor: themeColors.border },
+                ]}
+              >
+                <Text style={[styles.statBoxLabel, { color: themeColors.textMuted }]}>Workout</Text>
+                <Text style={[styles.statBoxValue, { color: themeColors.textHeading }]}>
+                  {totalWorkouts}
+                </Text>
+                <Text style={[styles.statBoxSub, { color: themeColors.textSecondary }]}>Completed</Text>
               </View>
 
               {/* Box 2: Calories Burned */}
-              <View style={styles.statBox}>
-                <Text style={styles.statBoxLabel}>Calories</Text>
-                <Text style={styles.statBoxValue}>{totalCalories.toLocaleString()}</Text>
-                <Text style={styles.statBoxSub}>Burned (kcal)</Text>
+              <View
+                style={[
+                  styles.statBox,
+                  { backgroundColor: themeColors.surface, borderColor: themeColors.border },
+                ]}
+              >
+                <Text style={[styles.statBoxLabel, { color: themeColors.textMuted }]}>Calories</Text>
+                <Text style={[styles.statBoxValue, { color: themeColors.textHeading }]}>
+                  {totalCalories.toLocaleString()}
+                </Text>
+                <Text style={[styles.statBoxSub, { color: themeColors.textSecondary }]}>
+                  Burned (kcal)
+                </Text>
               </View>
 
               {/* Box 3: Active Time */}
-              <View style={styles.statBox}>
-                <Text style={styles.statBoxLabel}>Active Time</Text>
-                <Text style={styles.statBoxValue}>{formatHoursMinutes(totalMinutes)}</Text>
-                <Text style={styles.statBoxSub}>Total Duration</Text>
+              <View
+                style={[
+                  styles.statBox,
+                  { backgroundColor: themeColors.surface, borderColor: themeColors.border },
+                ]}
+              >
+                <Text style={[styles.statBoxLabel, { color: themeColors.textMuted }]}>Active Time</Text>
+                <Text style={[styles.statBoxValue, { color: themeColors.textHeading }]}>
+                  {formatHoursMinutes(totalMinutes)}
+                </Text>
+                <Text style={[styles.statBoxSub, { color: themeColors.textSecondary }]}>
+                  Total Duration
+                </Text>
               </View>
 
               {/* Box 4: Streak Days */}
-              <View style={styles.statBox}>
-                <Text style={styles.statBoxLabel}>Streak</Text>
+              <View
+                style={[
+                  styles.statBox,
+                  { backgroundColor: themeColors.surface, borderColor: themeColors.border },
+                ]}
+              >
+                <Text style={[styles.statBoxLabel, { color: themeColors.textMuted }]}>Streak</Text>
                 <Text style={[styles.statBoxValue, { color: '#FE2E31' }]}>{streakDays}</Text>
-                <Text style={styles.statBoxSub}>Days Active</Text>
+                <Text style={[styles.statBoxSub, { color: themeColors.textSecondary }]}>Days Active</Text>
               </View>
             </View>
 
+            {/* Timeframe Bar Chart Card (Week / Month / Year) */}
+            {buckets.length > 0 ? (
+              <View
+                style={[
+                  styles.chartCard,
+                  { backgroundColor: themeColors.surface, borderColor: themeColors.border },
+                ]}
+              >
+                <View style={styles.chartHeader}>
+                  <View>
+                    <Text style={[styles.chartTitle, { color: themeColors.textHeading }]}>
+                      {activeTab === 'Week'
+                        ? 'This week'
+                        : activeTab === 'Month'
+                          ? 'Last 4 weeks'
+                          : 'Last 12 months'}
+                    </Text>
+                    <Text style={[styles.chartSubtitle, { color: themeColors.textMuted }]}>
+                      {selectedBucketIdx !== null && buckets[selectedBucketIdx]
+                        ? `${buckets[selectedBucketIdx].label}: ${buckets[selectedBucketIdx].calories} kcal · ${buckets[selectedBucketIdx].workouts} workout(s)`
+                        : `${totalCalories.toLocaleString()} kcal · ${totalWorkouts} workout(s)`}
+                    </Text>
+                  </View>
+                  <View
+                    style={[
+                      styles.deltaBadge,
+                      {
+                        backgroundColor:
+                          deltaPercent >= 0 ? themeColors.primarySoft : themeColors.surfaceSecondary,
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.deltaText,
+                        { color: deltaPercent >= 0 ? '#FE2E31' : themeColors.textMuted },
+                      ]}
+                    >
+                      {deltaPercent >= 0 ? `+${deltaPercent}%` : `${deltaPercent}%`}
+                    </Text>
+                  </View>
+                </View>
+
+                <View style={styles.barsRow}>
+                  {buckets.map((bucket, idx) => {
+                    const heightPct = bucket.calories > 0
+                      ? Math.max(12, Math.round((bucket.calories / maxBarCal) * 100))
+                      : 6;
+                    const isSelected = selectedBucketIdx === idx;
+                    return (
+                      <TouchableOpacity
+                        key={`${bucket.label}-${idx}`}
+                        style={styles.barCol}
+                        onPress={() =>
+                          setSelectedBucketIdx(isSelected ? null : idx)
+                        }
+                        activeOpacity={0.75}
+                      >
+                        <View style={styles.barTrack}>
+                          <View
+                            style={[
+                              styles.barFill,
+                              {
+                                height: `${heightPct}%`,
+                                backgroundColor:
+                                  bucket.calories > 0
+                                    ? isSelected
+                                      ? '#D4161A'
+                                      : '#FE2E31'
+                                    : themeColors.border,
+                              },
+                            ]}
+                          />
+                        </View>
+                        <Text
+                          style={[
+                            styles.barLabel,
+                            {
+                              color: isSelected ? '#FE2E31' : themeColors.textMuted,
+                              fontWeight: isSelected ? '700' : '500',
+                            },
+                          ]}
+                        >
+                          {bucket.label}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              </View>
+            ) : null}
+
             {/* Streak Consistency Banner */}
-            <View style={styles.streakBanner}>
+            <View
+              style={[
+                styles.streakBanner,
+                { backgroundColor: themeColors.primarySoft, borderColor: themeColors.primaryBorder },
+              ]}
+            >
               <View style={{ marginRight: 12 }}>
                 <FlameIcon size={26} />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={styles.streakBannerTitle}>Consistency Streak</Text>
-                <Text style={styles.streakBannerSubtitle}>
+                <Text style={[styles.streakBannerTitle, { color: themeColors.textHeading }]}>
+                  Consistency Streak
+                </Text>
+                <Text style={[styles.streakBannerSubtitle, { color: themeColors.textSecondary }]}>
                   You’re on a {streakDays}-day active streak! Keep the momentum going.
                 </Text>
               </View>
@@ -187,12 +362,14 @@ export const ProgressScreen: React.FC<Props> = ({ navigation }) => {
 
             {/* Workout History Section (Figma #2174:1771) */}
             <View style={styles.historySectionHeader}>
-              <Text style={styles.historySectionTitle}>Workout History</Text>
+              <Text style={[styles.historySectionTitle, { color: themeColors.textHeading }]}>
+                {t('workoutHistoryTitle')}
+              </Text>
               <TouchableOpacity
                 onPress={() => navigation.navigate('WorkoutHistory')}
                 activeOpacity={0.7}
               >
-                <Text style={styles.viewAllText}>View All</Text>
+                <Text style={styles.viewAllText}>{t('viewAll')}</Text>
               </TouchableOpacity>
             </View>
 
@@ -201,7 +378,10 @@ export const ProgressScreen: React.FC<Props> = ({ navigation }) => {
               {recentSessions.map((session) => (
                 <TouchableOpacity
                   key={session.clientSessionId || session._id}
-                  style={styles.historyCard}
+                  style={[
+                    styles.historyCard,
+                    { backgroundColor: themeColors.surface, borderColor: themeColors.border },
+                  ]}
                   activeOpacity={0.85}
                   onPress={() =>
                     navigation.navigate('WorkoutPreview', {
@@ -211,14 +391,22 @@ export const ProgressScreen: React.FC<Props> = ({ navigation }) => {
                   }
                 >
                   <View style={styles.historyCardLeft}>
-                    <View style={styles.historyIconBadge}>
+                    <View
+                      style={[
+                        styles.historyIconBadge,
+                        { backgroundColor: themeColors.primarySoft },
+                      ]}
+                    >
                       <FlameIcon size={20} />
                     </View>
                     <View style={{ flex: 1 }}>
-                      <Text style={styles.historyWorkoutTitle} numberOfLines={1}>
+                      <Text
+                        style={[styles.historyWorkoutTitle, { color: themeColors.textHeading }]}
+                        numberOfLines={1}
+                      >
                         {session.workoutTitle}
                       </Text>
-                      <Text style={styles.historyWorkoutMeta}>
+                      <Text style={[styles.historyWorkoutMeta, { color: themeColors.textMuted }]}>
                         {formatSessionDate(session.completedAt, session.durationSeconds)}
                       </Text>
                     </View>
@@ -228,7 +416,7 @@ export const ProgressScreen: React.FC<Props> = ({ navigation }) => {
                     <Text style={styles.historyCaloriesText}>
                       {session.caloriesBurned} kcal
                     </Text>
-                    <ArrowRightIcon size={14} color="#999999" style={{ marginLeft: 6 }} />
+                    <ArrowRightIcon size={14} color={themeColors.textMuted} style={{ marginLeft: 6 }} />
                   </View>
                 </TouchableOpacity>
               ))}
@@ -448,5 +636,60 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '700',
     color: '#FE2E31',
+  },
+  chartCard: {
+    borderWidth: 1,
+    borderRadius: 18,
+    padding: 16,
+  },
+  chartHeader: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    marginBottom: 16,
+  },
+  chartTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    marginBottom: 2,
+  },
+  chartSubtitle: {
+    fontSize: 12,
+  },
+  deltaBadge: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 12,
+  },
+  deltaText: {
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  barsRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    justifyContent: 'space-between',
+    height: 110,
+    gap: 4,
+  },
+  barCol: {
+    flex: 1,
+    alignItems: 'center',
+    height: '100%',
+  },
+  barTrack: {
+    flex: 1,
+    width: '100%',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    paddingBottom: 6,
+  },
+  barFill: {
+    width: '62%',
+    maxWidth: 18,
+    borderRadius: 6,
+  },
+  barLabel: {
+    fontSize: 11,
   },
 });

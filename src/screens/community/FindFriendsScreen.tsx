@@ -10,9 +10,12 @@ import {
   Alert,
   Share,
   Modal,
+  Platform,
+  Linking,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
+import * as Contacts from 'expo-contacts';
 import { RootStackParamList } from '../../types/navigation.types';
 import { CommunityUserSummary } from '../../types/community.types';
 import { useAppPreferences } from '../../context/PreferencesContext';
@@ -30,7 +33,7 @@ import {
 type Props = NativeStackScreenProps<RootStackParamList, 'FindFriends'>;
 
 export const FindFriendsScreen: React.FC<Props> = ({ navigation }) => {
-  const { themeColors } = useAppPreferences();
+  const { themeColors, t } = useAppPreferences();
 
   const [query, setQuery] = useState('');
   const [searchResults, setSearchResults] = useState<CommunityUserSummary[] | null>(null);
@@ -117,13 +120,104 @@ export const FindFriendsScreen: React.FC<Props> = ({ navigation }) => {
     Alert.alert('Invite Link Ready', 'https://pulsefit.app/invite — share it with workout buddies!');
   };
 
+  const matchNormalizedEmails = async (emails: string[]): Promise<CommunityUserSummary[]> => {
+    const uniqueNormalized = Array.from(
+      new Set(
+        emails
+          .map((e) => e.trim().toLowerCase())
+          .filter((e) => e.includes('@'))
+      )
+    );
+
+    if (uniqueNormalized.length === 0) return [];
+
+    const hashes = uniqueNormalized.map((email) => sha256Hex(email));
+    const matchedById = new Map<string, CommunityUserSummary>();
+
+    // Chunk to stay under backend 500-hash limit per request
+    const BATCH_SIZE = 400;
+    for (let i = 0; i < hashes.length; i += BATCH_SIZE) {
+      const chunk = hashes.slice(i, i + BATCH_SIZE);
+      const res = await communityService.matchContacts(chunk);
+      if (res.success && Array.isArray(res.data)) {
+        res.data.forEach((userItem) => {
+          matchedById.set(userItem.id, userItem);
+        });
+      }
+    }
+
+    return Array.from(matchedById.values());
+  };
+
+  const handleSyncDeviceContacts = async () => {
+    if (Platform.OS === 'web') {
+      setContactsModalVisible(true);
+      return;
+    }
+
+    try {
+      setMatchingContacts(true);
+      const perm = await Contacts.requestPermissionsAsync();
+      if (perm.status !== 'granted') {
+        Alert.alert(
+          'Contacts Access Denied',
+          'You can enable Contacts in settings, or paste friend email addresses manually.',
+          [
+            { text: 'Enter Manually', onPress: () => setContactsModalVisible(true) },
+            { text: 'Open Settings', onPress: () => Linking.openSettings().catch(() => {}) },
+            { text: 'Cancel', style: 'cancel' },
+          ]
+        );
+        return;
+      }
+
+      const details = await Contacts.Contact.getAllDetails([Contacts.ContactField.EMAILS]);
+      const extractedEmails: string[] = [];
+      for (const person of details) {
+        if (Array.isArray(person.emails)) {
+          for (const emailEntry of person.emails) {
+            if (emailEntry?.address) {
+              extractedEmails.push(emailEntry.address);
+            }
+          }
+        }
+      }
+
+      if (extractedEmails.length === 0) {
+        Alert.alert(
+          'No Contact Emails Found',
+          'None of the contacts on this device have saved email addresses. Would you like to check specific emails manually?',
+          [
+            { text: 'Cancel', style: 'cancel' },
+            { text: 'Check Manually', onPress: () => setContactsModalVisible(true) },
+          ]
+        );
+        return;
+      }
+
+      const matches = await matchNormalizedEmails(extractedEmails);
+      setMatchedContacts(matches);
+      if (matches.length === 0) {
+        Alert.alert(
+          'No Matches Found',
+          `Checked ${extractedEmails.length} contact email${extractedEmails.length === 1 ? '' : 's'} — none have a verified PulseFit account yet.`
+        );
+      }
+    } catch {
+      setContactsModalVisible(true);
+    } finally {
+      setMatchingContacts(false);
+    }
+  };
+
   const handleAllowContactsPrompt = () => {
     Alert.alert(
       'Find Friends in Contacts',
-      'Only SHA-256 hashes of contact emails are checked so your raw address book stays private on your device. Continue?',
+      'Only SHA-256 hashes of contact email addresses are sent to PulseFit — your address book and names stay private on your device.',
       [
         { text: 'Not now', style: 'cancel' },
-        { text: 'Allow', onPress: () => setContactsModalVisible(true) },
+        { text: 'Enter manually', onPress: () => setContactsModalVisible(true) },
+        { text: 'Allow', onPress: handleSyncDeviceContacts },
       ]
     );
   };
@@ -141,14 +235,11 @@ export const FindFriendsScreen: React.FC<Props> = ({ navigation }) => {
 
     try {
       setMatchingContacts(true);
-      const hashedContacts = entries.map((email) => sha256Hex(email));
-      const res = await communityService.matchContacts(hashedContacts);
-      if (res.success) {
-        setMatchedContacts(res.data);
-        setContactsModalVisible(false);
-        if (res.data.length === 0) {
-          Alert.alert('No Matches Found', 'None of those contacts have a verified PulseFit account yet.');
-        }
+      const matches = await matchNormalizedEmails(entries);
+      setMatchedContacts(matches);
+      setContactsModalVisible(false);
+      if (matches.length === 0) {
+        Alert.alert('No Matches Found', 'None of those contacts have a verified PulseFit account yet.');
       }
     } catch (err: any) {
       Alert.alert('Match Failed', err?.message || 'Unable to check contacts right now.');
@@ -199,7 +290,7 @@ export const FindFriendsScreen: React.FC<Props> = ({ navigation }) => {
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: themeColors.background }]}>
-      <ScreenHeader title="Find friends" />
+      <ScreenHeader title={t('findFriendsTitle')} />
 
       <ScrollView
         contentContainerStyle={styles.scrollContent}

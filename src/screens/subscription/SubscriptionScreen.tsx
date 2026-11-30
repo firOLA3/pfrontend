@@ -14,7 +14,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../../types/navigation.types';
 import { useAuth } from '../../context/AuthContext';
+import { useAppPreferences } from '../../context/PreferencesContext';
 import { userService } from '../../services/user.service';
+import { billingService } from '../../services/billing.service';
 import { ScreenHeader } from '../../components/common/ScreenHeader';
 import { CrownIcon } from '../../components/icons';
 
@@ -22,6 +24,7 @@ type Props = NativeStackScreenProps<RootStackParamList, 'Subscription'>;
 
 export const SubscriptionScreen: React.FC<Props> = ({ navigation }) => {
   const { user, updateUser } = useAuth();
+  const { themeColors, t } = useAppPreferences();
   const [busyAction, setBusyAction] = useState<string | null>(null);
 
   const sub = user?.subscription;
@@ -35,7 +38,9 @@ export const SubscriptionScreen: React.FC<Props> = ({ navigation }) => {
       ? 'Apple ID'
       : sub?.provider === 'google'
         ? 'Google Play'
-        : `PulseFit Preview (${Platform.OS === 'ios' ? 'iOS' : 'Android'})`;
+        : sub?.provider === 'revenuecat'
+          ? `${platformStoreName} (RevenueCat)`
+          : `PulseFit Preview (${Platform.OS === 'ios' ? 'iOS' : 'Android'})`;
 
   const formatDate = (iso?: string) => {
     if (!iso) return '—';
@@ -79,9 +84,20 @@ export const SubscriptionScreen: React.FC<Props> = ({ navigation }) => {
           onPress: async () => {
             try {
               setBusyAction('change');
-              const res = await userService.changeSubscriptionPlan(nextPlan);
-              if (res.data) updateUser(res.data);
-              Alert.alert('Plan Updated', res.message);
+              if (
+                sub?.provider &&
+                sub.provider !== 'sandbox' &&
+                billingService.isLiveBillingAvailable()
+              ) {
+                const res = await billingService.purchasePlan(nextPlan, user?.id);
+                if (res.cancelled) return;
+                if (res.user) updateUser(res.user);
+                Alert.alert('Plan Updated', `Switched subscription plan to ${nextPlan}.`);
+              } else {
+                const res = await userService.changeSubscriptionPlan(nextPlan);
+                if (res.data) updateUser(res.data);
+                Alert.alert('Plan Updated', res.message);
+              }
             } catch (err: any) {
               Alert.alert('Update Failed', err?.message || 'Could not change plan right now.');
             } finally {
@@ -96,10 +112,8 @@ export const SubscriptionScreen: React.FC<Props> = ({ navigation }) => {
   const handleRestore = async () => {
     try {
       setBusyAction('restore');
-      const res = await userService.restorePurchases(
-        Platform.OS === 'ios' ? 'apple' : 'google'
-      );
-      if (res.data) updateUser(res.data);
+      const res = await billingService.restorePurchases(user?.id);
+      if (res.user) updateUser(res.user);
       Alert.alert(res.restored ? 'Purchases Restored' : 'Restore Purchases', res.message);
     } catch (err: any) {
       Alert.alert('Restore Failed', err?.message || 'Unable to verify purchases right now.');
@@ -153,24 +167,31 @@ export const SubscriptionScreen: React.FC<Props> = ({ navigation }) => {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
-      <ScreenHeader title="Subscription" />
+    <SafeAreaView style={[styles.container, { backgroundColor: themeColors.background }]}>
+      <ScreenHeader title={t('subscriptionTitle')} />
 
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
         {/* Status Summary Card (Figma #2426:1681) */}
-        <View style={styles.summaryCard}>
+        <View
+          style={[
+            styles.summaryCard,
+            { backgroundColor: themeColors.primarySoft, borderColor: themeColors.primaryBorder },
+          ]}
+        >
           <View style={styles.summaryHeaderRow}>
-            <View style={styles.summaryIconBox}>
+            <View style={[styles.summaryIconBox, { backgroundColor: themeColors.surface }]}>
               <CrownIcon size={20} color="#FE2E31" />
             </View>
             <View style={styles.summaryTextCol}>
-              <Text style={styles.summaryTitle}>
+              <Text style={[styles.summaryTitle, { color: themeColors.textHeading }]}>
                 {hasEntitlement ? 'PulseFit Premium' : 'PulseFit Free'}
               </Text>
-              <Text style={styles.summarySubtitle}>{getSummarySubtitle()}</Text>
+              <Text style={[styles.summarySubtitle, { color: themeColors.textMuted }]}>
+                {getSummarySubtitle()}
+              </Text>
             </View>
           </View>
         </View>
@@ -178,36 +199,45 @@ export const SubscriptionScreen: React.FC<Props> = ({ navigation }) => {
         {hasEntitlement ? (
           <>
             {/* Key / Value Rows (Figma #2426:1688) */}
-            <View style={styles.detailsCard}>
+            <View
+              style={[
+                styles.detailsCard,
+                { backgroundColor: themeColors.surface, borderColor: themeColors.border },
+              ]}
+            >
               <View style={styles.detailRow}>
-                <Text style={styles.detailLabel}>Plan</Text>
-                <Text style={styles.detailValue}>
+                <Text style={[styles.detailLabel, { color: themeColors.textMuted }]}>Plan</Text>
+                <Text style={[styles.detailValue, { color: themeColors.textHeading }]}>
                   {plan === 'monthly' ? 'Monthly' : 'Yearly'}
                 </Text>
               </View>
-              <View style={styles.divider} />
+              <View style={[styles.divider, { backgroundColor: themeColors.border }]} />
 
               <View style={styles.detailRow}>
-                <Text style={styles.detailLabel}>Price</Text>
-                <Text style={styles.detailValue}>
+                <Text style={[styles.detailLabel, { color: themeColors.textMuted }]}>Price</Text>
+                <Text style={[styles.detailValue, { color: themeColors.textHeading }]}>
                   {plan === 'monthly' ? '$9.99 / month' : '$59.99 / year'}
                 </Text>
               </View>
-              <View style={styles.divider} />
+              <View style={[styles.divider, { backgroundColor: themeColors.border }]} />
 
               <View style={styles.detailRow}>
-                <Text style={styles.detailLabel}>
+                <Text style={[styles.detailLabel, { color: themeColors.textMuted }]}>
                   {status === 'canceled' ? 'Access ends on' : 'Renews on'}
                 </Text>
-                <Text style={styles.detailValue}>
+                <Text style={[styles.detailValue, { color: themeColors.textHeading }]}>
                   {formatDate(sub?.renewsAt || sub?.trialEndsAt)}
                 </Text>
               </View>
-              <View style={styles.divider} />
+              <View style={[styles.divider, { backgroundColor: themeColors.border }]} />
 
               <View style={styles.detailRow}>
-                <Text style={styles.detailLabel}>Billed through</Text>
-                <Text style={styles.detailValue}>{billedThroughLabel}</Text>
+                <Text style={[styles.detailLabel, { color: themeColors.textMuted }]}>
+                  Billed through
+                </Text>
+                <Text style={[styles.detailValue, { color: themeColors.textHeading }]}>
+                  {billedThroughLabel}
+                </Text>
               </View>
             </View>
 
@@ -227,15 +257,20 @@ export const SubscriptionScreen: React.FC<Props> = ({ navigation }) => {
 
             {/* Secondary CTA: Restore purchases */}
             <TouchableOpacity
-              style={styles.secondaryButton}
+              style={[
+                styles.secondaryButton,
+                { backgroundColor: themeColors.surface, borderColor: themeColors.border },
+              ]}
               onPress={handleRestore}
               disabled={busyAction !== null}
               activeOpacity={0.85}
             >
               {busyAction === 'restore' ? (
-                <ActivityIndicator size="small" color="#111111" />
+                <ActivityIndicator size="small" color={themeColors.textHeading} />
               ) : (
-                <Text style={styles.secondaryButtonText}>Restore purchases</Text>
+                <Text style={[styles.secondaryButtonText, { color: themeColors.textHeading }]}>
+                  Restore purchases
+                </Text>
               )}
             </TouchableOpacity>
 
@@ -249,7 +284,7 @@ export const SubscriptionScreen: React.FC<Props> = ({ navigation }) => {
                 >
                   <Text style={styles.cancelLinkText}>Cancel subscription</Text>
                 </TouchableOpacity>
-                <Text style={styles.cancelSubtext}>
+                <Text style={[styles.cancelSubtext, { color: themeColors.textMuted }]}>
                   Opens your {platformStoreName} subscriptions or ends preview renewal.
                 </Text>
               </View>
@@ -258,7 +293,7 @@ export const SubscriptionScreen: React.FC<Props> = ({ navigation }) => {
                 <TouchableOpacity onPress={openStoreSubscriptions} activeOpacity={0.7}>
                   <Text style={styles.cancelLinkText}>Open {platformStoreName} subscriptions</Text>
                 </TouchableOpacity>
-                <Text style={styles.cancelSubtext}>
+                <Text style={[styles.cancelSubtext, { color: themeColors.textMuted }]}>
                   Your trial/period auto-renewal has been canceled.
                 </Text>
               </View>
@@ -266,9 +301,16 @@ export const SubscriptionScreen: React.FC<Props> = ({ navigation }) => {
           </>
         ) : (
           <>
-            <View style={styles.freeInfoCard}>
-              <Text style={styles.freeInfoTitle}>Get more with PulseFit Premium</Text>
-              <Text style={styles.freeInfoText}>
+            <View
+              style={[
+                styles.freeInfoCard,
+                { backgroundColor: themeColors.surface, borderColor: themeColors.border },
+              ]}
+            >
+              <Text style={[styles.freeInfoTitle, { color: themeColors.textHeading }]}>
+                Get more with PulseFit Premium
+              </Text>
+              <Text style={[styles.freeInfoText, { color: themeColors.textSecondary }]}>
                 Start a 7-day free trial to unlock unlimited programs, adaptive weekly schedules, and
                 advanced progress insights.
               </Text>
@@ -283,15 +325,20 @@ export const SubscriptionScreen: React.FC<Props> = ({ navigation }) => {
             </TouchableOpacity>
 
             <TouchableOpacity
-              style={styles.secondaryButton}
+              style={[
+                styles.secondaryButton,
+                { backgroundColor: themeColors.surface, borderColor: themeColors.border },
+              ]}
               onPress={handleRestore}
               disabled={busyAction !== null}
               activeOpacity={0.85}
             >
               {busyAction === 'restore' ? (
-                <ActivityIndicator size="small" color="#111111" />
+                <ActivityIndicator size="small" color={themeColors.textHeading} />
               ) : (
-                <Text style={styles.secondaryButtonText}>Restore purchases</Text>
+                <Text style={[styles.secondaryButtonText, { color: themeColors.textHeading }]}>
+                  Restore purchases
+                </Text>
               )}
             </TouchableOpacity>
           </>

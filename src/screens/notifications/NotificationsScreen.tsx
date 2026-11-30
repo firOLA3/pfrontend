@@ -12,6 +12,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../../types/navigation.types';
 import { notificationService } from '../../services/notification.service';
+import { useAppPreferences } from '../../context/PreferencesContext';
 import { INotification } from '../../types/notification.types';
 import { BackArrowIcon, NotificationCategoryBadge, BellIcon } from '../../components/icons';
 import { colors, spacing } from '../../theme';
@@ -19,6 +20,7 @@ import { colors, spacing } from '../../theme';
 type Props = NativeStackScreenProps<RootStackParamList, 'Notifications'>;
 
 export const NotificationsScreen: React.FC<Props> = ({ navigation }) => {
+  const { themeColors, t } = useAppPreferences();
   const [notifications, setNotifications] = useState<INotification[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -156,7 +158,7 @@ export const NotificationsScreen: React.FC<Props> = ({ navigation }) => {
   const hasUnread = notifications.some((n) => !n.read);
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={[styles.container, { backgroundColor: themeColors.background }]}>
       {/* 1. Header Bar (Figma #2425:872) */}
       <View style={styles.header}>
         <View style={styles.headerLeft}>
@@ -171,9 +173,11 @@ export const NotificationsScreen: React.FC<Props> = ({ navigation }) => {
             }}
             activeOpacity={0.7}
           >
-            <BackArrowIcon size={24} color="#111111" />
+            <BackArrowIcon size={24} color={themeColors.textHeading} />
           </TouchableOpacity>
-          <Text style={styles.headerTitle}>Notifications</Text>
+          <Text style={[styles.headerTitle, { color: themeColors.textHeading }]}>
+            {t('notificationsTitle')}
+          </Text>
         </View>
 
         {hasUnread && (
@@ -189,15 +193,17 @@ export const NotificationsScreen: React.FC<Props> = ({ navigation }) => {
 
       {isLoading ? (
         <View style={styles.centerBox}>
-          <ActivityIndicator size="large" color={colors.primary} />
+          <ActivityIndicator size="large" color={themeColors.primary} />
         </View>
       ) : notifications.length === 0 ? (
         <View style={styles.emptyContainer}>
-          <View style={styles.emptyIconCircle}>
-            <BellIcon size={36} color="#999999" />
+          <View style={[styles.emptyIconCircle, { backgroundColor: themeColors.surfaceSecondary }]}>
+            <BellIcon size={36} color={themeColors.textMuted} />
           </View>
-          <Text style={styles.emptyTitle}>No notifications yet</Text>
-          <Text style={styles.emptySubtitle}>
+          <Text style={[styles.emptyTitle, { color: themeColors.textHeading }]}>
+            No notifications yet
+          </Text>
+          <Text style={[styles.emptySubtitle, { color: themeColors.textSecondary }]}>
             We’ll keep you posted on your workout reminders, badges, and weekly summaries here.
           </Text>
         </View>
@@ -209,15 +215,20 @@ export const NotificationsScreen: React.FC<Props> = ({ navigation }) => {
             <RefreshControl
               refreshing={isRefreshing}
               onRefresh={handleRefresh}
-              tintColor={colors.primary}
+              tintColor={themeColors.primary}
             />
           }
         >
           {/* Section 1: Today */}
           {todayItems.length > 0 && (
             <View style={styles.sectionBlock}>
-              <Text style={styles.sectionTitle}>Today</Text>
-              <View style={styles.itemsCard}>
+              <Text style={[styles.sectionTitle, { color: themeColors.textMuted }]}>Today</Text>
+              <View
+                style={[
+                  styles.itemsCard,
+                  { backgroundColor: themeColors.surface, borderColor: themeColors.border },
+                ]}
+              >
                 {todayItems.map((item, idx) => (
                   <View key={item._id || idx}>
                     <TouchableOpacity
@@ -230,13 +241,15 @@ export const NotificationsScreen: React.FC<Props> = ({ navigation }) => {
 
                       {/* Content Column */}
                       <View style={styles.itemContent}>
-                        <Text style={styles.itemTitle} numberOfLines={1}>
+                        <Text style={[styles.itemTitle, { color: themeColors.textHeading }]} numberOfLines={1}>
                           {item.title}
                         </Text>
-                        <Text style={styles.itemMessage} numberOfLines={2}>
+                        <Text style={[styles.itemMessage, { color: themeColors.textSecondary }]} numberOfLines={2}>
                           {item.message}
                         </Text>
-                        <Text style={styles.itemTimestamp}>{item.timestampText}</Text>
+                        <Text style={[styles.itemTimestamp, { color: themeColors.textMuted }]}>
+                          {item.timestampText}
+                        </Text>
                       </View>
 
                       {/* Unread Red Dot (Figma #2425:907 dt1, dt2) */}
@@ -244,7 +257,9 @@ export const NotificationsScreen: React.FC<Props> = ({ navigation }) => {
                     </TouchableOpacity>
 
                     {/* Divider Line */}
-                    {idx < todayItems.length - 1 && <View style={styles.divider} />}
+                    {idx < todayItems.length - 1 && (
+                      <View style={[styles.divider, { backgroundColor: themeColors.border }]} />
+                    )}
                   </View>
                 ))}
               </View>
@@ -254,8 +269,13 @@ export const NotificationsScreen: React.FC<Props> = ({ navigation }) => {
           {/* Section 2: Earlier */}
           {earlierItems.length > 0 && (
             <View style={[styles.sectionBlock, { marginTop: 22 }]}>
-              <Text style={styles.sectionTitle}>Earlier</Text>
-              <View style={styles.itemsCard}>
+              <Text style={[styles.sectionTitle, { color: themeColors.textMuted }]}>Earlier</Text>
+              <View
+                style={[
+                  styles.itemsCard,
+                  { backgroundColor: themeColors.surface, borderColor: themeColors.border },
+                ]}
+              >
                 {earlierItems.map((item, idx) => (
                   <View key={item._id || idx}>
                     <TouchableOpacity
@@ -268,13 +288,15 @@ export const NotificationsScreen: React.FC<Props> = ({ navigation }) => {
 
                       {/* Content Column */}
                       <View style={styles.itemContent}>
-                        <Text style={styles.itemTitle} numberOfLines={1}>
+                        <Text style={[styles.itemTitle, { color: themeColors.textHeading }]} numberOfLines={1}>
                           {item.title}
                         </Text>
-                        <Text style={styles.itemMessage} numberOfLines={2}>
+                        <Text style={[styles.itemMessage, { color: themeColors.textSecondary }]} numberOfLines={2}>
                           {item.message}
                         </Text>
-                        <Text style={styles.itemTimestamp}>{item.timestampText}</Text>
+                        <Text style={[styles.itemTimestamp, { color: themeColors.textMuted }]}>
+                          {item.timestampText}
+                        </Text>
                       </View>
 
                       {/* Unread Red Dot */}
@@ -282,7 +304,9 @@ export const NotificationsScreen: React.FC<Props> = ({ navigation }) => {
                     </TouchableOpacity>
 
                     {/* Divider Line */}
-                    {idx < earlierItems.length - 1 && <View style={styles.divider} />}
+                    {idx < earlierItems.length - 1 && (
+                      <View style={[styles.divider, { backgroundColor: themeColors.border }]} />
+                    )}
                   </View>
                 ))}
               </View>

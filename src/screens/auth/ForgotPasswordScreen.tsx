@@ -14,12 +14,14 @@ import {
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { AuthStackParamList } from '../../types/navigation.types';
 import { useAuth } from '../../context/AuthContext';
+import { useAppPreferences } from '../../context/PreferencesContext';
 import { colors, spacing } from '../../theme';
 
 type Props = NativeStackScreenProps<AuthStackParamList, 'ForgotPassword'>;
 
 export const ForgotPasswordScreen: React.FC<Props> = ({ navigation }) => {
   const { forgotPassword } = useAuth();
+  const { themeColors } = useAppPreferences();
   const [email, setEmail] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -41,33 +43,44 @@ export const ForgotPasswordScreen: React.FC<Props> = ({ navigation }) => {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={[styles.container, { backgroundColor: themeColors.background }]}>
       <KeyboardAvoidingView
         style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <View style={styles.content}>
           <TouchableOpacity
-            style={styles.backButton}
+            style={[styles.backButton, { backgroundColor: themeColors.surfaceSecondary }]}
             onPress={() => navigation.goBack()}
           >
-            <Text style={styles.backButtonText}>←</Text>
+            <Text style={[styles.backButtonText, { color: themeColors.textPrimary }]}>←</Text>
           </TouchableOpacity>
 
           <View style={styles.headerBlock}>
-            <Text style={styles.title}>Forgot your password?</Text>
-            <Text style={styles.subtitle}>
+            <Text style={[styles.title, { color: themeColors.textPrimary }]}>
+              Forgot your password?
+            </Text>
+            <Text style={[styles.subtitle, { color: themeColors.textSecondary }]}>
               Enter the email you signed up with and we’ll send you a 6-digit code to reset it.
             </Text>
           </View>
 
           <View style={styles.form}>
             <View style={styles.inputGroup}>
-              <Text style={styles.inputLabel}>Email address</Text>
+              <Text style={[styles.inputLabel, { color: themeColors.textPrimary }]}>
+                Email address
+              </Text>
               <TextInput
-                style={styles.input}
-                placeholder="alex@example.com"
-                placeholderTextColor={colors.textMuted}
+                style={[
+                  styles.input,
+                  {
+                    backgroundColor: themeColors.surface,
+                    borderColor: themeColors.border,
+                    color: themeColors.textPrimary,
+                  },
+                ]}
+                placeholder="you@example.com"
+                placeholderTextColor={themeColors.textMuted}
                 value={email}
                 onChangeText={setEmail}
                 keyboardType="email-address"

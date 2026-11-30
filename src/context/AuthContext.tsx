@@ -3,6 +3,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { User, AuthTokens } from '../types/auth.types';
 import { authService } from '../services/auth.service';
 import { signOutFromGoogle } from '../services/googleAuth.service';
+import { notificationService } from '../services/notification.service';
+import { billingService } from '../services/billing.service';
 
 interface AuthContextType {
   user: User | null;
@@ -30,6 +32,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     loadStoredSession();
   }, []);
 
+  const syncSessionIntegrations = (activeUser: User) => {
+    billingService.configureForUser(activeUser.id).catch(() => {});
+    notificationService.registerPushToken().catch(() => {});
+    const remindersOn =
+      activeUser.notificationSettings?.workoutReminders !== false &&
+      activeUser.onboarding?.remindersEnabled !== false;
+    const days = activeUser.onboarding?.weeklyDays || [];
+    if (remindersOn && days.length > 0) {
+      notificationService
+        .scheduleWorkoutReminders(days, activeUser.onboarding?.preferredTime || '07:00 AM', true)
+        .catch(() => {});
+    }
+  };
+
   const loadStoredSession = async () => {
     try {
       const accessToken = await AsyncStorage.getItem('@pulsefit_access_token');
@@ -37,6 +53,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         const res = await authService.getMe();
         if (res.success && res.data) {
           setUser(res.data);
+          syncSessionIntegrations(res.data);
         }
       }
     } catch {
@@ -67,6 +84,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
     if (res.user) {
       setUser(res.user);
+      syncSessionIntegrations(res.user);
     }
   };
 
@@ -77,6 +95,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
     if (res.user) {
       setUser(res.user);
+      syncSessionIntegrations(res.user);
     }
   };
 
@@ -99,6 +118,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
     if (res.user) {
       setUser(res.user);
+      syncSessionIntegrations(res.user);
     }
   };
 
@@ -107,6 +127,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       await authService.logout();
     } catch {}
     await signOutFromGoogle();
+    await billingService.logOutUser().catch(() => {});
+    await notificationService.cancelAllReminders().catch(() => {});
     await AsyncStorage.multiRemove(['@pulsefit_access_token', '@pulsefit_refresh_token']);
     setUser(null);
   };
@@ -114,6 +136,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const deleteAccount = async (confirmText: string) => {
     await authService.deleteAccount(confirmText);
     await signOutFromGoogle();
+    await billingService.logOutUser().catch(() => {});
+    await notificationService.cancelAllReminders().catch(() => {});
     await AsyncStorage.multiRemove(['@pulsefit_access_token', '@pulsefit_refresh_token']);
     setUser(null);
   };

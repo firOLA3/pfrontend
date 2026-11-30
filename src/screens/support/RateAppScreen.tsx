@@ -13,6 +13,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../../types/navigation.types';
 import { supportService } from '../../services/support.service';
+import { useAppPreferences } from '../../context/PreferencesContext';
 import { ScreenHeader } from '../../components/common/ScreenHeader';
 import { PulseFitLogoIcon, StarIcon } from '../../components/icons';
 
@@ -27,6 +28,7 @@ const RATING_LABELS: Record<number, string> = {
 };
 
 export const RateAppScreen: React.FC<Props> = ({ navigation }) => {
+  const { themeColors } = useAppPreferences();
   const [rating, setRating] = useState<number>(5);
   const [submitting, setSubmitting] = useState(false);
 
@@ -83,17 +85,24 @@ export const RateAppScreen: React.FC<Props> = ({ navigation }) => {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={[styles.container, { backgroundColor: themeColors.background }]}>
       <ScreenHeader />
 
       <View style={styles.content}>
         <View style={styles.topSection}>
-          <View style={styles.logoCircle}>
+          <View
+            style={[
+              styles.logoCircle,
+              { backgroundColor: themeColors.primarySoft, borderColor: themeColors.primaryBorder },
+            ]}
+          >
             <PulseFitLogoIcon width={62} height={36} color="#FE2E31" />
           </View>
 
-          <Text style={styles.title}>Enjoying PulseFit?</Text>
-          <Text style={styles.subtitle}>Tap a star to rate your experience.</Text>
+          <Text style={[styles.title, { color: themeColors.textHeading }]}>Enjoying PulseFit?</Text>
+          <Text style={[styles.subtitle, { color: themeColors.textMuted }]}>
+            Tap a star to rate your experience.
+          </Text>
 
           {/* 5 Interactive Stars (Figma #2427:2120) */}
           <View style={styles.starsRow}>
@@ -106,14 +115,16 @@ export const RateAppScreen: React.FC<Props> = ({ navigation }) => {
               >
                 <StarIcon
                   size={40}
-                  color={value <= rating ? '#FE2E31' : '#CCCCCC'}
+                  color={value <= rating ? '#FE2E31' : themeColors.border}
                   filled={value <= rating}
                 />
               </TouchableOpacity>
             ))}
           </View>
 
-          <Text style={styles.ratingLabel}>{RATING_LABELS[rating]}</Text>
+          <Text style={[styles.ratingLabel, { color: themeColors.textHeading }]}>
+            {RATING_LABELS[rating]}
+          </Text>
         </View>
 
         <View style={styles.actionsBottom}>

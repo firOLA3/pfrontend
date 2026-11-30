@@ -2,21 +2,28 @@ import { Platform } from 'react-native';
 import Constants from 'expo-constants';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-// In development, automatically detect host IP from Expo Metro bundler
+// Resolve API base URL: explicit env override -> Metro dev host -> emulator/simulator default
 const getBaseUrl = (): string => {
+  const envUrl = process.env.EXPO_PUBLIC_API_URL?.trim();
+  if (envUrl) {
+    return envUrl.replace(/\/+$/, '');
+  }
+
   if (Platform.OS === 'web') {
     return 'http://localhost:5000/api';
   }
 
-  // Detect host IP from Expo's Metro connection (e.g. "10.100.134.211:8081" -> "10.100.134.211")
+  // Detect host IP from Expo's Metro connection (e.g. "192.168.1.10:8081" -> "192.168.1.10")
   const hostUri = Constants.expoConfig?.hostUri;
   if (hostUri) {
     const host = hostUri.split(':')[0];
     return `http://${host}:5000/api`;
   }
 
-  // Fallback to LAN Wi-Fi IP
-  return 'http://10.100.134.211:5000/api';
+  // Fallback per emulator / simulator platform rule
+  return Platform.OS === 'android'
+    ? 'http://10.0.2.2:5000/api'
+    : 'http://localhost:5000/api';
 };
 
 export const API_BASE_URL = getBaseUrl();
@@ -40,6 +47,25 @@ export function resolveMediaUrl(url?: string | null): string | undefined {
   const base = API_BASE_URL.replace(/\/api\/?$/, '');
   return `${base}${url.startsWith('/') ? '' : '/'}${url}`;
 }
+
+const isTransientNetworkError = (err: unknown): boolean => {
+  const msg = err instanceof Error ? err.message : String(err || '');
+  return /Network request failed|NoRouteToHost|Host unreachable|ConnectException|EHOSTUNREACH|ECONNRESET|ETIMEDOUT|timeout/i.test(
+    msg
+  );
+};
+
+const formatTransportError = (err: unknown): Error => {
+  if (isTransientNetworkError(err)) {
+    const serverHost = API_BASE_URL.replace(/\/api\/?$/, '');
+    const friendly = new Error(
+      `Unable to reach PulseFit server (${serverHost}). Make sure your phone and PC share Wi-Fi (not guest/isolated Wi-Fi) and the backend is running.`
+    );
+    (friendly as any).isNetworkError = true;
+    return friendly;
+  }
+  return err instanceof Error ? err : new Error(String(err || 'Network error'));
+};
 
 export interface ApiRequestOptions {
   method?: 'GET' | 'POST' | 'PUT' | 'DELETE' | 'PATCH';
@@ -67,12 +93,27 @@ export async function apiRequest<T = any>(
   }
 
   const url = `${API_BASE_URL}${endpoint.startsWith('/') ? endpoint : `/${endpoint}`}`;
-
-  const response = await fetch(url, {
+  const requestInit: RequestInit = {
     method,
     headers: requestHeaders,
     body: body ? JSON.stringify(body) : undefined,
-  });
+  };
+
+  let response: Response;
+  try {
+    response = await fetch(url, requestInit);
+  } catch (err) {
+    if (method === 'GET' && isTransientNetworkError(err)) {
+      await new Promise((resolve) => setTimeout(resolve, 450));
+      try {
+        response = await fetch(url, requestInit);
+      } catch (retryErr) {
+        throw formatTransportError(retryErr);
+      }
+    } else {
+      throw formatTransportError(err);
+    }
+  }
 
   const data = await response.json();
 

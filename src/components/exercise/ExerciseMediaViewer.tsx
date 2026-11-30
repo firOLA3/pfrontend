@@ -9,6 +9,7 @@ import {
   Platform,
 } from 'react-native';
 import { useVideoPlayer, VideoView } from 'expo-video';
+import { useAppPreferences } from '../../context/PreferencesContext';
 import { colors } from '../../theme';
 import { resolveMediaUrl } from '../../services/api';
 
@@ -31,6 +32,7 @@ export const ExerciseMediaViewer: React.FC<ExerciseMediaViewerProps> = ({
   exerciseName,
   isPaused = false,
 }) => {
+  const { themeColors } = useAppPreferences();
   const [mode, setMode] = useState<'motion' | 'form'>('motion');
   const [videoError, setVideoError] = useState(false);
   const [isVideoReady, setIsVideoReady] = useState(false);
@@ -144,22 +146,40 @@ export const ExerciseMediaViewer: React.FC<ExerciseMediaViewerProps> = ({
 
       {/* Mode Switcher Pill: Motion vs Form Guide */}
       {hasFormImages && (
-        <View style={styles.toggleRow}>
+        <View style={[styles.toggleRow, { backgroundColor: themeColors.surfaceSecondary }]}>
           <TouchableOpacity
-            style={[styles.toggleBtn, mode === 'motion' && styles.toggleBtnActive]}
+            style={[
+              styles.toggleBtn,
+              mode === 'motion' && [styles.toggleBtnActive, { backgroundColor: themeColors.surface }],
+            ]}
             onPress={() => setMode('motion')}
             activeOpacity={0.8}
           >
-            <Text style={[styles.toggleText, mode === 'motion' && styles.toggleTextActive]}>
+            <Text
+              style={[
+                styles.toggleText,
+                { color: themeColors.textSecondary },
+                mode === 'motion' && styles.toggleTextActive,
+              ]}
+            >
               Motion
             </Text>
           </TouchableOpacity>
           <TouchableOpacity
-            style={[styles.toggleBtn, mode === 'form' && styles.toggleBtnActive]}
+            style={[
+              styles.toggleBtn,
+              mode === 'form' && [styles.toggleBtnActive, { backgroundColor: themeColors.surface }],
+            ]}
             onPress={() => setMode('form')}
             activeOpacity={0.8}
           >
-            <Text style={[styles.toggleText, mode === 'form' && styles.toggleTextActive]}>
+            <Text
+              style={[
+                styles.toggleText,
+                { color: themeColors.textSecondary },
+                mode === 'form' && styles.toggleTextActive,
+              ]}
+            >
               Form Guide
             </Text>
           </TouchableOpacity>

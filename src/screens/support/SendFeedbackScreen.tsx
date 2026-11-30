@@ -16,6 +16,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../../types/navigation.types';
 import { supportService } from '../../services/support.service';
+import { useAppPreferences } from '../../context/PreferencesContext';
 import { ScreenHeader } from '../../components/common/ScreenHeader';
 import { StarIcon } from '../../components/icons';
 
@@ -25,6 +26,7 @@ const RATING_IMPROVEMENT_CHIPS = ['Workouts', 'Bugs', 'Design', 'Missing feature
 const GENERAL_FEEDBACK_KINDS = ['Idea', 'Problem', 'Compliment'];
 
 export const SendFeedbackScreen: React.FC<Props> = ({ navigation, route }) => {
+  const { themeColors, t } = useAppPreferences();
   const initialRating = route.params?.initialRating;
   const isPostRatingFlow = typeof initialRating === 'number';
 
@@ -97,8 +99,8 @@ export const SendFeedbackScreen: React.FC<Props> = ({ navigation, route }) => {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
-      <ScreenHeader title={isPostRatingFlow ? undefined : 'Send feedback'} />
+    <SafeAreaView style={[styles.container, { backgroundColor: themeColors.background }]}>
+      <ScreenHeader title={isPostRatingFlow ? undefined : t('sendFeedbackTitle')} />
 
       <KeyboardAvoidingView
         style={{ flex: 1 }}
@@ -116,21 +118,27 @@ export const SendFeedbackScreen: React.FC<Props> = ({ navigation, route }) => {
                   <TouchableOpacity key={value} onPress={() => setRating(value)} activeOpacity={0.75}>
                     <StarIcon
                       size={36}
-                      color={value <= rating ? '#FE2E31' : '#CCCCCC'}
+                      color={value <= rating ? '#FE2E31' : themeColors.border}
                       filled={value <= rating}
                     />
                   </TouchableOpacity>
                 ))}
               </View>
-              <Text style={styles.centeredTitle}>What could we do better?</Text>
-              <Text style={styles.centeredSub}>Your feedback goes straight to our team.</Text>
+              <Text style={[styles.centeredTitle, { color: themeColors.textHeading }]}>
+                What could we do better?
+              </Text>
+              <Text style={[styles.centeredSub, { color: themeColors.textMuted }]}>
+                Your feedback goes straight to our team.
+              </Text>
             </>
           ) : (
             <>
-              <Text style={styles.introText}>
+              <Text style={[styles.introText, { color: themeColors.textMuted }]}>
                 Ideas and problems help us make PulseFit better.
               </Text>
-              <Text style={styles.fieldLabel}>What kind of feedback?</Text>
+              <Text style={[styles.fieldLabel, { color: themeColors.textHeading }]}>
+                What kind of feedback?
+              </Text>
             </>
           )}
 
@@ -141,21 +149,42 @@ export const SendFeedbackScreen: React.FC<Props> = ({ navigation, route }) => {
               return (
                 <TouchableOpacity
                   key={chip}
-                  style={[styles.chip, active && styles.chipActive]}
+                  style={[
+                    styles.chip,
+                    {
+                      backgroundColor: active ? themeColors.primarySoft : themeColors.surface,
+                      borderColor: active ? themeColors.primary : themeColors.border,
+                    },
+                  ]}
                   onPress={() => toggleChip(chip)}
                   activeOpacity={0.8}
                 >
-                  <Text style={[styles.chipText, active && styles.chipTextActive]}>{chip}</Text>
+                  <Text
+                    style={[
+                      styles.chipText,
+                      { color: active ? themeColors.primary : themeColors.textHeading },
+                      active && styles.chipTextActive,
+                    ]}
+                  >
+                    {chip}
+                  </Text>
                 </TouchableOpacity>
               );
             })}
           </View>
 
-          <Text style={styles.fieldLabel}>
+          <Text style={[styles.fieldLabel, { color: themeColors.textHeading }]}>
             {isPostRatingFlow ? 'Tell us more (optional)' : 'Your feedback'}
           </Text>
           <TextInput
-            style={styles.textarea}
+            style={[
+              styles.textarea,
+              {
+                backgroundColor: themeColors.surface,
+                borderColor: themeColors.border,
+                color: themeColors.textHeading,
+              },
+            ]}
             value={message}
             onChangeText={setMessage}
             placeholder={
@@ -163,7 +192,7 @@ export const SendFeedbackScreen: React.FC<Props> = ({ navigation, route }) => {
                 ? 'Share your thoughts…'
                 : 'What would make PulseFit better for you?'
             }
-            placeholderTextColor="#888888"
+            placeholderTextColor={themeColors.textMuted}
             multiline
             textAlignVertical="top"
             maxLength={3000}
@@ -171,17 +200,24 @@ export const SendFeedbackScreen: React.FC<Props> = ({ navigation, route }) => {
 
           {/* Include device info toggle (Figma #2427:2446) */}
           {!isPostRatingFlow ? (
-            <View style={styles.deviceInfoRow}>
+            <View
+              style={[
+                styles.deviceInfoRow,
+                { backgroundColor: themeColors.surface, borderColor: themeColors.border },
+              ]}
+            >
               <View style={styles.deviceInfoCol}>
-                <Text style={styles.deviceInfoTitle}>Include device info</Text>
-                <Text style={styles.deviceInfoSub}>
+                <Text style={[styles.deviceInfoTitle, { color: themeColors.textHeading }]}>
+                  Include device info
+                </Text>
+                <Text style={[styles.deviceInfoSub, { color: themeColors.textMuted }]}>
                   App version and device platform. No personal data.
                 </Text>
               </View>
               <Switch
                 value={includeDeviceInfo}
                 onValueChange={setIncludeDeviceInfo}
-                trackColor={{ false: '#E0E0E0', true: '#FE2E31' }}
+                trackColor={{ false: themeColors.border, true: '#FE2E31' }}
                 thumbColor="#FFFFFF"
               />
             </View>
@@ -196,13 +232,13 @@ export const SendFeedbackScreen: React.FC<Props> = ({ navigation, route }) => {
             {submitting ? (
               <ActivityIndicator size="small" color="#FFFFFF" />
             ) : (
-              <Text style={styles.primaryButtonText}>Send feedback</Text>
+              <Text style={styles.primaryButtonText}>{t('sendFeedbackTitle')}</Text>
             )}
           </TouchableOpacity>
 
           {isPostRatingFlow ? (
             <TouchableOpacity style={styles.skipBtn} onPress={navigateAway} activeOpacity={0.7}>
-              <Text style={styles.skipText}>Skip</Text>
+              <Text style={[styles.skipText, { color: themeColors.textMuted }]}>Skip</Text>
             </TouchableOpacity>
           ) : null}
         </ScrollView>

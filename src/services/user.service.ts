@@ -110,7 +110,7 @@ export const userService = {
 
   async startTrial(
     plan: 'monthly' | 'yearly',
-    provider?: 'apple' | 'google' | 'sandbox'
+    provider?: 'apple' | 'google' | 'revenuecat' | 'sandbox'
   ): Promise<{ success: boolean; message: string; data: User }> {
     return apiRequest<{ success: boolean; message: string; data: User }>(
       '/users/subscription/start-trial',
@@ -147,13 +147,33 @@ export const userService = {
   },
 
   async restorePurchases(
-    provider?: 'apple' | 'google' | 'sandbox'
+    provider?: 'apple' | 'google' | 'revenuecat' | 'sandbox'
   ): Promise<{ success: boolean; restored: boolean; message: string; data: User }> {
     return apiRequest<{ success: boolean; restored: boolean; message: string; data: User }>(
       '/users/subscription/restore',
       {
         method: 'POST',
         body: { provider },
+        requiresAuth: true,
+      }
+    );
+  },
+
+  async syncRevenueCatSubscription(payload: {
+    productIdentifier?: string;
+    entitlementId?: string;
+    plan?: 'monthly' | 'yearly';
+    store?: string;
+    isActive: boolean;
+    willRenew?: boolean;
+    periodType?: 'TRIAL' | 'INTRO' | 'NORMAL' | 'PROMOTIONAL' | 'PREPAID';
+    expirationDate?: string | null;
+  }): Promise<{ success: boolean; verifiedByServer: boolean; message: string; data: User }> {
+    return apiRequest<{ success: boolean; verifiedByServer: boolean; message: string; data: User }>(
+      '/users/subscription/revenuecat-sync',
+      {
+        method: 'POST',
+        body: payload,
         requiresAuth: true,
       }
     );

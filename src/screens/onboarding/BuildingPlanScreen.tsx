@@ -9,6 +9,7 @@ import {
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { OnboardingStackParamList } from '../../types/navigation.types';
 import { useAuth } from '../../context/AuthContext';
+import { useAppPreferences } from '../../context/PreferencesContext';
 import { userService } from '../../services/user.service';
 import { workoutService } from '../../services/workout.service';
 import { colors, spacing } from '../../theme';
@@ -17,6 +18,7 @@ type Props = NativeStackScreenProps<OnboardingStackParamList, 'BuildingPlan'>;
 
 export const BuildingPlanScreen: React.FC<Props> = () => {
   const { updateUser, user } = useAuth();
+  const { themeColors } = useAppPreferences();
   const [percent, setPercent] = useState(15);
 
   useEffect(() => {
@@ -50,25 +52,25 @@ export const BuildingPlanScreen: React.FC<Props> = () => {
   }, []);
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={[styles.container, { backgroundColor: themeColors.background }]}>
       <View style={styles.content}>
         {/* Animated Progress Ring / Card */}
         <View style={styles.circleContainer}>
-          <View style={styles.ringOuter}>
-            <View style={styles.ringInner}>
+          <View style={[styles.ringOuter, { borderColor: themeColors.primaryLight }]}>
+            <View style={[styles.ringInner, { backgroundColor: themeColors.surface }]}>
               <Text style={styles.percentText}>{percent}%</Text>
             </View>
           </View>
         </View>
 
-        <Text style={styles.title}>Building your plan…</Text>
-        <Text style={styles.subtitle}>
+        <Text style={[styles.title, { color: themeColors.textPrimary }]}>Building your plan…</Text>
+        <Text style={[styles.subtitle, { color: themeColors.textSecondary }]}>
           Tailoring workouts, active-time goals, and recovery days specifically for you.
         </Text>
 
-        <View style={styles.loadingRow}>
-          <ActivityIndicator color={colors.primary} />
-          <Text style={styles.statusText}>
+        <View style={[styles.loadingRow, { backgroundColor: themeColors.surfaceSecondary }]}>
+          <ActivityIndicator color={themeColors.primary} />
+          <Text style={[styles.statusText, { color: themeColors.textDark }]}>
             {percent < 50
               ? 'Analyzing fitness profile...'
               : percent < 90

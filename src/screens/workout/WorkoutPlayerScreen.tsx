@@ -7,12 +7,15 @@ import {
   Modal,
   Image,
   Alert,
+  AppState,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useKeepAwake } from 'expo-keep-awake';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { RootStackParamList } from '../../types/navigation.types';
 import { useAuth } from '../../context/AuthContext';
+import { useAppPreferences } from '../../context/PreferencesContext';
 import { colors, spacing } from '../../theme';
 import { apiRequest, API_BASE_URL } from '../../services/api';
 import { workoutService } from '../../services/workout.service';
@@ -113,7 +116,9 @@ const SAMPLE_STEPS: ExerciseStep[] = [
 ];
 
 export const WorkoutPlayerScreen: React.FC<Props> = ({ navigation, route }) => {
+  useKeepAwake();
   const { user, updateUser } = useAuth();
+  const { themeColors } = useAppPreferences();
   const { workoutTitle = 'Full Body Burn', workoutSlug } = route.params || {};
 
   const [steps, setSteps] = useState<ExerciseStep[]>(SAMPLE_STEPS);
@@ -144,40 +149,46 @@ export const WorkoutPlayerScreen: React.FC<Props> = ({ navigation, route }) => {
     workoutService.syncOfflineSessions();
   }, []);
 
-  // Load real workout if slug provided
+  // Load real workout (with offline cache fallback before SAMPLE_STEPS)
   useEffect(() => {
     const loadWorkoutData = async () => {
       if (!workoutSlug) return;
+      let loadedWorkout = null;
       try {
         const res = await workoutService.getWorkoutBySlug(workoutSlug);
         if (res.success && res.data?.steps?.length > 0) {
-          const loadedSteps: ExerciseStep[] = res.data.steps.map((s) => ({
-            name: s.exerciseDetails?.name || s.exerciseName,
-            slug: s.exerciseSlug,
-            targetMuscles:
-              s.exerciseDetails?.primaryMuscles?.join(', ') ||
-              res.data.primaryMuscles?.join(', ') ||
-              'Target Muscles',
-            type: s.stepType,
-            durationSeconds: s.durationSeconds || 30,
-            sets: s.sets || 3,
-            reps: s.reps || 10,
-            restSeconds: s.restSeconds || 30,
-            met: s.exerciseDetails?.met || 6.0,
-            mediaUrl: s.exerciseDetails?.mediaUrl,
-            animationUrl: s.exerciseDetails?.animationUrl,
-            videoUrl: s.exerciseDetails?.videoUrl,
-            startImageUrl: s.exerciseDetails?.startImageUrl,
-            peakImageUrl: s.exerciseDetails?.peakImageUrl,
-            instructions: s.exerciseDetails?.instructions,
-          }));
-          setSteps(loadedSteps);
-          if (loadedSteps[0]?.durationSeconds) {
-            setExerciseSeconds(loadedSteps[0].durationSeconds);
-          }
+          loadedWorkout = res.data;
+          workoutService.cacheWorkoutOffline(res.data).catch(() => {});
         }
       } catch {
-        // Safe offline fallback: keep SAMPLE_STEPS
+        loadedWorkout = await workoutService.getCachedWorkout(workoutSlug);
+      }
+
+      if (loadedWorkout?.steps?.length) {
+        const loadedSteps: ExerciseStep[] = loadedWorkout.steps.map((s) => ({
+          name: s.exerciseDetails?.name || s.exerciseName,
+          slug: s.exerciseSlug,
+          targetMuscles:
+            s.exerciseDetails?.primaryMuscles?.join(', ') ||
+            loadedWorkout?.primaryMuscles?.join(', ') ||
+            'Target Muscles',
+          type: s.stepType,
+          durationSeconds: s.durationSeconds || 30,
+          sets: s.sets || 3,
+          reps: s.reps || 10,
+          restSeconds: s.restSeconds || 30,
+          met: s.exerciseDetails?.met || 6.0,
+          mediaUrl: s.exerciseDetails?.mediaUrl,
+          animationUrl: s.exerciseDetails?.animationUrl,
+          videoUrl: s.exerciseDetails?.videoUrl,
+          startImageUrl: s.exerciseDetails?.startImageUrl,
+          peakImageUrl: s.exerciseDetails?.peakImageUrl,
+          instructions: s.exerciseDetails?.instructions,
+        }));
+        setSteps(loadedSteps);
+        if (loadedSteps[0]?.durationSeconds) {
+          setExerciseSeconds(loadedSteps[0].durationSeconds);
+        }
       }
     };
     loadWorkoutData();
@@ -186,7 +197,98 @@ export const WorkoutPlayerScreen: React.FC<Props> = ({ navigation, route }) => {
   const step = steps[currentStepIndex] || steps[0];
   const nextStep = steps[currentStepIndex + 1];
 
+  const hasSavedWeight = Boolean(user?.onboarding?.weightKg);
   const userWeight = user?.onboarding?.weightKg || 70; // fallback to 70kg estimate
+
+  const backgroundedAtRef = useRef<number | null>(null);
+  const liveRef = useRef({
+    state,
+    pauseModalVisible,
+    endEarlyModalVisible,
+    step,
+    userWeight,
+    getReadySeconds,
+    exerciseSeconds,
+    restSeconds,
+  });
+  liveRef.current = {
+    state,
+    pauseModalVisible,
+    endEarlyModalVisible,
+    step,
+    userWeight,
+    getReadySeconds,
+    exerciseSeconds,
+    restSeconds,
+  };
+
+  const advanceHandlersRef = useRef({
+    handleExerciseDone: () => {},
+    startNextExercise: () => {},
+  });
+
+  // Reconcile wall-clock time if user locks phone or switches apps mid-workout
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (nextState) => {
+      const live = liveRef.current;
+      if (nextState === 'background' || nextState === 'inactive') {
+        if (!live.pauseModalVisible && !live.endEarlyModalVisible && live.state !== 'complete') {
+          backgroundedAtRef.current = Date.now();
+        }
+        return;
+      }
+
+      if (nextState === 'active' && backgroundedAtRef.current) {
+        const elapsedBg = Math.max(
+          0,
+          Math.min(7200, Math.floor((Date.now() - backgroundedAtRef.current) / 1000))
+        );
+        backgroundedAtRef.current = null;
+        if (
+          elapsedBg <= 0 ||
+          live.pauseModalVisible ||
+          live.endEarlyModalVisible ||
+          live.state === 'complete'
+        ) {
+          return;
+        }
+
+        setTotalElapsedSeconds((prev) => prev + elapsedBg);
+
+        if (live.state === 'get_ready') {
+          const remaining = live.getReadySeconds - elapsedBg;
+          if (remaining <= 0) {
+            setState('exercise');
+            setGetReadySeconds(3);
+          } else {
+            setGetReadySeconds(remaining);
+          }
+        } else if (live.state === 'exercise') {
+          const activeBurnSec =
+            live.step.type === 'timed' ? Math.min(elapsedBg, live.exerciseSeconds) : elapsedBg;
+          setTotalCaloriesBurned((prev) => prev + ((live.step.met * live.userWeight) / 3600) * activeBurnSec);
+
+          if (live.step.type === 'timed') {
+            const rem = live.exerciseSeconds - elapsedBg;
+            if (rem <= 0) {
+              advanceHandlersRef.current.handleExerciseDone();
+            } else {
+              setExerciseSeconds(rem);
+            }
+          }
+        } else if (live.state === 'rest') {
+          const rem = live.restSeconds - elapsedBg;
+          if (rem <= 0) {
+            advanceHandlersRef.current.startNextExercise();
+          } else {
+            setRestSeconds(rem);
+          }
+        }
+      }
+    });
+
+    return () => subscription.remove();
+  }, []);
 
   // Main real-time clock ticker
   useEffect(() => {
@@ -256,6 +358,11 @@ export const WorkoutPlayerScreen: React.FC<Props> = ({ navigation, route }) => {
     } else {
       finishWorkout();
     }
+  };
+
+  advanceHandlersRef.current = {
+    handleExerciseDone,
+    startNextExercise,
   };
 
   const finishWorkout = async (isEarly = false) => {
@@ -342,14 +449,18 @@ export const WorkoutPlayerScreen: React.FC<Props> = ({ navigation, route }) => {
   // 1. GET READY STATE (Figma #2341:847)
   if (state === 'get_ready') {
     return (
-      <SafeAreaView style={styles.container}>
+      <SafeAreaView style={[styles.container, { backgroundColor: themeColors.background }]}>
         <View style={styles.centerContent}>
           <Text style={styles.getReadyLabel}>Get Ready</Text>
-          <Text style={styles.workoutSubtitle}>{workoutTitle} starts in</Text>
-          <View style={styles.countdownCircle}>
+          <Text style={[styles.workoutSubtitle, { color: themeColors.textSecondary }]}>
+            {workoutTitle} starts in
+          </Text>
+          <View style={[styles.countdownCircle, { backgroundColor: themeColors.primarySoft }]}>
             <Text style={styles.countdownNumber}>{getReadySeconds}</Text>
           </View>
-          <Text style={styles.firstExerciseText}>Up first: {step.name}</Text>
+          <Text style={[styles.firstExerciseText, { color: themeColors.textPrimary }]}>
+            Up first: {step.name}
+          </Text>
         </View>
       </SafeAreaView>
     );
@@ -358,29 +469,46 @@ export const WorkoutPlayerScreen: React.FC<Props> = ({ navigation, route }) => {
   // 2. WORKOUT COMPLETE STATE (Figma #2342:1147)
   if (state === 'complete') {
     return (
-      <SafeAreaView style={styles.container}>
+      <SafeAreaView style={[styles.container, { backgroundColor: themeColors.background }]}>
         <View style={styles.completeContent}>
           <View style={{ marginBottom: 16 }}>
             <FlameIcon size={56} />
           </View>
-          <Text style={styles.completeTitle}>Workout complete!</Text>
-          <Text style={styles.completeSubtitle}>{workoutTitle}</Text>
+          <Text style={[styles.completeTitle, { color: themeColors.textHeading }]}>
+            Workout complete!
+          </Text>
+          <Text style={[styles.completeSubtitle, { color: themeColors.textSecondary }]}>
+            {workoutTitle}
+          </Text>
 
-          <View style={styles.summaryCard}>
+          <View
+            style={[
+              styles.summaryCard,
+              { backgroundColor: themeColors.surface, borderColor: themeColors.border },
+            ]}
+          >
             <View style={styles.summaryRow}>
               <View style={styles.summaryItem}>
-                <Text style={styles.summaryValue}>{formatTime(totalElapsedSeconds)}</Text>
-                <Text style={styles.summaryLabel}>Total Time</Text>
+                <Text style={[styles.summaryValue, { color: themeColors.textHeading }]}>
+                  {formatTime(totalElapsedSeconds)}
+                </Text>
+                <Text style={[styles.summaryLabel, { color: themeColors.textMuted }]}>Total Time</Text>
               </View>
-              <View style={styles.summaryDivider} />
+              <View style={[styles.summaryDivider, { backgroundColor: themeColors.border }]} />
               <View style={styles.summaryItem}>
-                <Text style={styles.summaryValue}>{Math.round(totalCaloriesBurned)}</Text>
-                <Text style={styles.summaryLabel}>Calories (kcal)</Text>
+                <Text style={[styles.summaryValue, { color: themeColors.textHeading }]}>
+                  {Math.round(totalCaloriesBurned)}
+                </Text>
+                <Text style={[styles.summaryLabel, { color: themeColors.textMuted }]}>
+                  {hasSavedWeight ? 'Calories (kcal)' : 'Est. kcal (70kg)'}
+                </Text>
               </View>
-              <View style={styles.summaryDivider} />
+              <View style={[styles.summaryDivider, { backgroundColor: themeColors.border }]} />
               <View style={styles.summaryItem}>
-                <Text style={styles.summaryValue}>{currentStepIndex + 1}</Text>
-                <Text style={styles.summaryLabel}>Exercises</Text>
+                <Text style={[styles.summaryValue, { color: themeColors.textHeading }]}>
+                  {currentStepIndex + 1}
+                </Text>
+                <Text style={[styles.summaryLabel, { color: themeColors.textMuted }]}>Exercises</Text>
               </View>
             </View>
           </View>
@@ -389,14 +517,29 @@ export const WorkoutPlayerScreen: React.FC<Props> = ({ navigation, route }) => {
           {newlyUnlockedBadges.length > 0 && (
             <View style={styles.badgeCelebrationContainer}>
               {newlyUnlockedBadges.map((badge) => (
-                <View key={badge.id} style={styles.badgeCelebrationCard}>
-                  <View style={styles.badgeCelebrationIconCircle}>
+                <View
+                  key={badge.id}
+                  style={[
+                    styles.badgeCelebrationCard,
+                    { backgroundColor: themeColors.primarySoft, borderColor: themeColors.primaryBorder },
+                  ]}
+                >
+                  <View
+                    style={[
+                      styles.badgeCelebrationIconCircle,
+                      { backgroundColor: themeColors.surface },
+                    ]}
+                  >
                     <TrophyMenuIcon size={26} color="#FE2E31" />
                   </View>
                   <View style={styles.badgeCelebrationTextCol}>
                     <Text style={styles.badgeCelebrationTag}>🏆 NEW BADGE UNLOCKED!</Text>
-                    <Text style={styles.badgeCelebrationTitle}>{badge.title}</Text>
-                    <Text style={styles.badgeCelebrationDesc}>{badge.description}</Text>
+                    <Text style={[styles.badgeCelebrationTitle, { color: themeColors.textHeading }]}>
+                      {badge.title}
+                    </Text>
+                    <Text style={[styles.badgeCelebrationDesc, { color: themeColors.textSecondary }]}>
+                      {badge.description}
+                    </Text>
                   </View>
                 </View>
               ))}
@@ -404,7 +547,12 @@ export const WorkoutPlayerScreen: React.FC<Props> = ({ navigation, route }) => {
           )}
 
           {/* Points & Level Gain Pill (Phase 2.1) */}
-          <View style={styles.pointsEarnedPill}>
+          <View
+            style={[
+              styles.pointsEarnedPill,
+              { backgroundColor: themeColors.primarySoft, borderColor: themeColors.primaryBorder },
+            ]}
+          >
             <FlameIcon size={16} color="#FE2E31" />
             <Text style={styles.pointsEarnedText}>
               +{50 + (user?.stats?.streakDays || 1) * 10} XP Earned · Level {user?.level || 1}
@@ -412,7 +560,9 @@ export const WorkoutPlayerScreen: React.FC<Props> = ({ navigation, route }) => {
           </View>
 
           {/* Feedback Section (too easy / just right / too hard) */}
-          <Text style={styles.feedbackTitle}>How was the workout?</Text>
+          <Text style={[styles.feedbackTitle, { color: themeColors.textHeading }]}>
+            How was the workout?
+          </Text>
           <View style={styles.feedbackRow}>
             {[
               { id: 'too_easy', label: 'Too Easy', emoji: '😌' },
@@ -421,11 +571,24 @@ export const WorkoutPlayerScreen: React.FC<Props> = ({ navigation, route }) => {
             ].map((f) => (
               <TouchableOpacity
                 key={f.id}
-                style={[styles.feedbackBtn, feedback === f.id && styles.feedbackBtnSelected]}
+                style={[
+                  styles.feedbackBtn,
+                  { backgroundColor: themeColors.surface, borderColor: themeColors.border },
+                  feedback === f.id && {
+                    backgroundColor: themeColors.primarySoft,
+                    borderColor: themeColors.primary,
+                  },
+                ]}
                 onPress={() => handleFeedbackSelect(f.id as any)}
               >
                 <Text style={styles.feedbackEmoji}>{f.emoji}</Text>
-                <Text style={[styles.feedbackLabel, feedback === f.id && styles.feedbackLabelSelected]}>
+                <Text
+                  style={[
+                    styles.feedbackLabel,
+                    { color: themeColors.textHeading },
+                    feedback === f.id && styles.feedbackLabelSelected,
+                  ]}
+                >
                   {f.label}
                 </Text>
               </TouchableOpacity>
@@ -453,25 +616,33 @@ export const WorkoutPlayerScreen: React.FC<Props> = ({ navigation, route }) => {
   // 3. REST STATE (Figma #2342:995)
   if (state === 'rest') {
     return (
-      <SafeAreaView style={styles.container}>
+      <SafeAreaView style={[styles.container, { backgroundColor: themeColors.background }]}>
         <View style={styles.topBar}>
-          <TouchableOpacity onPress={() => setPauseModalVisible(true)} style={styles.topIconBtn}>
-            <PauseIcon size={20} color={colors.textPrimary} />
+          <TouchableOpacity
+            onPress={() => setPauseModalVisible(true)}
+            style={[styles.topIconBtn, { backgroundColor: themeColors.surfaceSecondary }]}
+          >
+            <PauseIcon size={20} color={themeColors.textPrimary} />
           </TouchableOpacity>
-          <Text style={styles.topBarTitle}>Rest Time</Text>
+          <Text style={[styles.topBarTitle, { color: themeColors.textHeading }]}>Rest Time</Text>
           <View style={{ width: 40 }} />
         </View>
 
         <View style={styles.restCenter}>
-          <Text style={styles.restLabel}>Rest</Text>
-          <Text style={styles.restCountdown}>{formatTime(restSeconds)}</Text>
+          <Text style={[styles.restLabel, { color: themeColors.textSecondary }]}>Rest</Text>
+          <Text style={[styles.restCountdown, { color: themeColors.textPrimary }]}>
+            {formatTime(restSeconds)}
+          </Text>
 
           <View style={styles.restButtonsRow}>
             <TouchableOpacity
-              style={styles.plusTimeBtn}
+              style={[
+                styles.plusTimeBtn,
+                { backgroundColor: themeColors.surfaceSecondary, borderColor: themeColors.border },
+              ]}
               onPress={() => setRestSeconds((s) => s + 15)}
             >
-              <Text style={styles.plusTimeText}>+15 s</Text>
+              <Text style={[styles.plusTimeText, { color: themeColors.textHeading }]}>+15 s</Text>
             </TouchableOpacity>
 
             <TouchableOpacity style={styles.skipRestBtn} onPress={startNextExercise}>
@@ -481,10 +652,19 @@ export const WorkoutPlayerScreen: React.FC<Props> = ({ navigation, route }) => {
         </View>
 
         {nextStep && (
-          <View style={styles.upNextCard}>
-            <Text style={styles.upNextLabel}>UP NEXT</Text>
-            <Text style={styles.upNextTitle}>{nextStep.name}</Text>
-            <Text style={styles.upNextSubtitle}>{nextStep.targetMuscles}</Text>
+          <View
+            style={[
+              styles.upNextCard,
+              { backgroundColor: themeColors.surface, borderColor: themeColors.border },
+            ]}
+          >
+            <Text style={[styles.upNextLabel, { color: themeColors.textMuted }]}>UP NEXT</Text>
+            <Text style={[styles.upNextTitle, { color: themeColors.textHeading }]}>
+              {nextStep.name}
+            </Text>
+            <Text style={[styles.upNextSubtitle, { color: themeColors.textSecondary }]}>
+              {nextStep.targetMuscles}
+            </Text>
           </View>
         )}
       </SafeAreaView>
@@ -493,17 +673,23 @@ export const WorkoutPlayerScreen: React.FC<Props> = ({ navigation, route }) => {
 
   // 4. EXERCISE STATE (Figma #2342:894)
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={[styles.container, { backgroundColor: themeColors.background }]}>
       {/* Top Header */}
       <View style={styles.topBar}>
-        <TouchableOpacity onPress={() => setPauseModalVisible(true)} style={styles.topIconBtn}>
-          <PauseIcon size={20} color={colors.textPrimary} />
+        <TouchableOpacity
+          onPress={() => setPauseModalVisible(true)}
+          style={[styles.topIconBtn, { backgroundColor: themeColors.surfaceSecondary }]}
+        >
+          <PauseIcon size={20} color={themeColors.textPrimary} />
         </TouchableOpacity>
-        <Text style={styles.topBarTitle}>
+        <Text style={[styles.topBarTitle, { color: themeColors.textHeading }]}>
           Exercise {currentStepIndex + 1} of {steps.length}
         </Text>
-        <TouchableOpacity onPress={() => setEndEarlyModalVisible(true)} style={styles.topIconBtn}>
-          <CloseIcon size={20} color={colors.textPrimary} />
+        <TouchableOpacity
+          onPress={() => setEndEarlyModalVisible(true)}
+          style={[styles.topIconBtn, { backgroundColor: themeColors.surfaceSecondary }]}
+        >
+          <CloseIcon size={20} color={themeColors.textPrimary} />
         </TouchableOpacity>
       </View>
 
@@ -522,17 +708,23 @@ export const WorkoutPlayerScreen: React.FC<Props> = ({ navigation, route }) => {
 
       {/* Exercise Info */}
       <View style={styles.exerciseDetails}>
-        <Text style={styles.exerciseName}>{step.name}</Text>
-        <Text style={styles.exerciseMuscles}>{step.targetMuscles}</Text>
+        <Text style={[styles.exerciseName, { color: themeColors.textHeading }]}>{step.name}</Text>
+        <Text style={[styles.exerciseMuscles, { color: themeColors.textSecondary }]}>
+          {step.targetMuscles}
+        </Text>
 
         {step.type === 'timed' ? (
           <View style={styles.timerBlock}>
-            <Text style={styles.timerDisplay}>{formatTime(exerciseSeconds)}</Text>
-            <Text style={styles.timerSubLabel}>Seconds Remaining</Text>
+            <Text style={[styles.timerDisplay, { color: themeColors.textPrimary }]}>
+              {formatTime(exerciseSeconds)}
+            </Text>
+            <Text style={[styles.timerSubLabel, { color: themeColors.textMuted }]}>
+              Seconds Remaining
+            </Text>
           </View>
         ) : (
           <View style={styles.setsRepsBlock}>
-            <Text style={styles.setsRepsDisplay}>
+            <Text style={[styles.setsRepsDisplay, { color: themeColors.textHeading }]}>
               Set {currentSet} of {step.sets || 3}
             </Text>
             <Text style={styles.repsDisplay}>{step.reps || 12} reps</Text>
@@ -558,10 +750,10 @@ export const WorkoutPlayerScreen: React.FC<Props> = ({ navigation, route }) => {
 
       {/* Pause Modal (Figma #2342:1049) */}
       <Modal visible={pauseModalVisible} transparent animationType="fade">
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>Paused</Text>
-            <Text style={styles.modalSubtitle}>
+        <View style={[styles.modalOverlay, { backgroundColor: themeColors.overlay }]}>
+          <View style={[styles.modalCard, { backgroundColor: themeColors.surface }]}>
+            <Text style={[styles.modalTitle, { color: themeColors.textHeading }]}>Paused</Text>
+            <Text style={[styles.modalSubtitle, { color: themeColors.textSecondary }]}>
               {formatTime(totalElapsedSeconds)} elapsed · {currentStepIndex + 1} of {steps.length} exercises
             </Text>
             <View style={styles.modalButtonGroup}>
@@ -572,17 +764,19 @@ export const WorkoutPlayerScreen: React.FC<Props> = ({ navigation, route }) => {
                 <Text style={styles.modalPrimaryBtnText}>Resume</Text>
               </TouchableOpacity>
               <TouchableOpacity
-                style={styles.modalSecondaryBtn}
+                style={[styles.modalSecondaryBtn, { backgroundColor: themeColors.surfaceSecondary }]}
                 onPress={() => {
                   setPauseModalVisible(false);
                   setExerciseSeconds(step.durationSeconds || 30);
                   setCurrentSet(1);
                 }}
               >
-                <Text style={styles.modalSecondaryBtnText}>Restart Exercise</Text>
+                <Text style={[styles.modalSecondaryBtnText, { color: themeColors.textHeading }]}>
+                  Restart Exercise
+                </Text>
               </TouchableOpacity>
               <TouchableOpacity
-                style={styles.modalDangerBtn}
+                style={[styles.modalDangerBtn, { backgroundColor: themeColors.primarySoft }]}
                 onPress={() => {
                   setPauseModalVisible(false);
                   setEndEarlyModalVisible(true);
@@ -597,10 +791,12 @@ export const WorkoutPlayerScreen: React.FC<Props> = ({ navigation, route }) => {
 
       {/* End Early Modal (Figma #2342:1097) */}
       <Modal visible={endEarlyModalVisible} transparent animationType="fade">
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>End workout early?</Text>
-            <Text style={styles.modalSubtitle}>
+        <View style={[styles.modalOverlay, { backgroundColor: themeColors.overlay }]}>
+          <View style={[styles.modalCard, { backgroundColor: themeColors.surface }]}>
+            <Text style={[styles.modalTitle, { color: themeColors.textHeading }]}>
+              End workout early?
+            </Text>
+            <Text style={[styles.modalSubtitle, { color: themeColors.textSecondary }]}>
               You’ve done {currentStepIndex + 1} of {steps.length} exercises.
             </Text>
             <View style={styles.modalButtonGroup}>
@@ -608,7 +804,7 @@ export const WorkoutPlayerScreen: React.FC<Props> = ({ navigation, route }) => {
                 <Text style={styles.modalPrimaryBtnText}>Save and Finish</Text>
               </TouchableOpacity>
               <TouchableOpacity
-                style={styles.modalSecondaryBtn}
+                style={[styles.modalSecondaryBtn, { backgroundColor: themeColors.surfaceSecondary }]}
                 onPress={() => {
                   setEndEarlyModalVisible(false);
                   if (navigation.canGoBack()) {
@@ -618,13 +814,17 @@ export const WorkoutPlayerScreen: React.FC<Props> = ({ navigation, route }) => {
                   }
                 }}
               >
-                <Text style={styles.modalSecondaryBtnText}>Discard</Text>
+                <Text style={[styles.modalSecondaryBtnText, { color: themeColors.textHeading }]}>
+                  Discard
+                </Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={styles.modalGhostBtn}
                 onPress={() => setEndEarlyModalVisible(false)}
               >
-                <Text style={styles.modalGhostBtnText}>Keep Going</Text>
+                <Text style={[styles.modalGhostBtnText, { color: themeColors.textMuted }]}>
+                  Keep Going
+                </Text>
               </TouchableOpacity>
             </View>
           </View>

@@ -14,6 +14,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../../types/navigation.types';
 import { useAuth } from '../../context/AuthContext';
+import { useAppPreferences } from '../../context/PreferencesContext';
 import { userService } from '../../services/user.service';
 import { ArrowRightIcon, DevicesIcon } from '../../components/icons';
 import { colors, spacing } from '../../theme';
@@ -22,6 +23,7 @@ type Props = NativeStackScreenProps<RootStackParamList, 'ConnectedDevices'>;
 
 export const ConnectedDevicesScreen: React.FC<Props> = ({ navigation }) => {
   const { user, updateUser } = useAuth();
+  const { themeColors, t } = useAppPreferences();
 
   const isIos = Platform.OS === 'ios';
   const platformHealthName = isIos ? 'Apple Health' : 'Google Fit';
@@ -111,11 +113,11 @@ export const ConnectedDevicesScreen: React.FC<Props> = ({ navigation }) => {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={[styles.container, { backgroundColor: themeColors.background }]}>
       {/* Top Header */}
-      <View style={styles.header}>
+      <View style={[styles.header, { borderBottomColor: themeColors.border }]}>
         <TouchableOpacity
-          style={styles.backButton}
+          style={[styles.backButton, { backgroundColor: themeColors.surfaceSecondary }]}
           onPress={() => {
             if (navigation.canGoBack()) {
               navigation.goBack();
@@ -126,10 +128,12 @@ export const ConnectedDevicesScreen: React.FC<Props> = ({ navigation }) => {
           activeOpacity={0.7}
         >
           <View style={{ transform: [{ rotate: '180deg' }] }}>
-            <ArrowRightIcon size={20} color="#111111" />
+            <ArrowRightIcon size={20} color={themeColors.textHeading} />
           </View>
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Connected devices</Text>
+        <Text style={[styles.headerTitle, { color: themeColors.textHeading }]}>
+          {t('connectedDevicesTitle')}
+        </Text>
         <View style={{ width: 36 }} />
       </View>
 
@@ -138,15 +142,22 @@ export const ConnectedDevicesScreen: React.FC<Props> = ({ navigation }) => {
         showsVerticalScrollIndicator={false}
       >
         {/* Apple Health / Google Fit Card (Figma #2420:343) */}
-        <View style={styles.deviceCard}>
+        <View
+          style={[
+            styles.deviceCard,
+            { backgroundColor: themeColors.surface, borderColor: themeColors.border },
+          ]}
+        >
           {/* Card Top Row */}
           <View style={styles.cardHeader}>
-            <View style={styles.deviceIconCircle}>
+            <View style={[styles.deviceIconCircle, { backgroundColor: themeColors.primarySoft }]}>
               <DevicesIcon size={22} color="#FE2E31" />
             </View>
             <View style={styles.deviceInfoCol}>
-              <Text style={styles.deviceName}>{platformHealthName}</Text>
-              <Text style={styles.deviceStatus}>
+              <Text style={[styles.deviceName, { color: themeColors.textHeading }]}>
+                {platformHealthName}
+              </Text>
+              <Text style={[styles.deviceStatus, { color: themeColors.textSecondary }]}>
                 {isConnected
                   ? `Connected · Last synced ${formatLastSync(devices.lastSyncDate)}`
                   : 'Disconnected'}
@@ -155,7 +166,9 @@ export const ConnectedDevicesScreen: React.FC<Props> = ({ navigation }) => {
             <TouchableOpacity
               style={[
                 styles.connectBtn,
-                isConnected ? styles.disconnectBtn : styles.activeConnectBtn,
+                isConnected
+                  ? { backgroundColor: themeColors.primarySoft }
+                  : styles.activeConnectBtn,
               ]}
               onPress={toggleConnection}
               activeOpacity={0.8}
@@ -173,20 +186,22 @@ export const ConnectedDevicesScreen: React.FC<Props> = ({ navigation }) => {
 
           {isConnected && (
             <>
-              <View style={styles.cardDivider} />
+              <View style={[styles.cardDivider, { backgroundColor: themeColors.border }]} />
 
               {/* Permissions List */}
               <View style={styles.permissionsList}>
                 {/* 1. Steps */}
                 <View style={styles.permRow}>
                   <View style={styles.permTextCol}>
-                    <Text style={styles.permTitle}>Steps</Text>
-                    <Text style={styles.permSub}>Used for step goal and challenges</Text>
+                    <Text style={[styles.permTitle, { color: themeColors.textHeading }]}>Steps</Text>
+                    <Text style={[styles.permSub, { color: themeColors.textSecondary }]}>
+                      Used for step goal and challenges
+                    </Text>
                   </View>
                   <Switch
                     value={devices.readSteps}
                     onValueChange={() => togglePermission('readSteps')}
-                    trackColor={{ false: '#E0E0E0', true: '#FE2E31' }}
+                    trackColor={{ false: themeColors.border, true: '#FE2E31' }}
                     thumbColor="#FFFFFF"
                   />
                 </View>
@@ -194,13 +209,17 @@ export const ConnectedDevicesScreen: React.FC<Props> = ({ navigation }) => {
                 {/* 2. Active Energy */}
                 <View style={styles.permRow}>
                   <View style={styles.permTextCol}>
-                    <Text style={styles.permTitle}>Active energy</Text>
-                    <Text style={styles.permSub}>Fills your daily calorie ring</Text>
+                    <Text style={[styles.permTitle, { color: themeColors.textHeading }]}>
+                      Active energy
+                    </Text>
+                    <Text style={[styles.permSub, { color: themeColors.textSecondary }]}>
+                      Fills your daily calorie ring
+                    </Text>
                   </View>
                   <Switch
                     value={devices.readCalories}
                     onValueChange={() => togglePermission('readCalories')}
-                    trackColor={{ false: '#E0E0E0', true: '#FE2E31' }}
+                    trackColor={{ false: themeColors.border, true: '#FE2E31' }}
                     thumbColor="#FFFFFF"
                   />
                 </View>
@@ -208,13 +227,17 @@ export const ConnectedDevicesScreen: React.FC<Props> = ({ navigation }) => {
                 {/* 3. Weight */}
                 <View style={styles.permRow}>
                   <View style={styles.permTextCol}>
-                    <Text style={styles.permTitle}>Body weight</Text>
-                    <Text style={styles.permSub}>Track progress toward your target</Text>
+                    <Text style={[styles.permTitle, { color: themeColors.textHeading }]}>
+                      Body weight
+                    </Text>
+                    <Text style={[styles.permSub, { color: themeColors.textSecondary }]}>
+                      Track progress toward your target
+                    </Text>
                   </View>
                   <Switch
                     value={devices.readWeight}
                     onValueChange={() => togglePermission('readWeight')}
-                    trackColor={{ false: '#E0E0E0', true: '#FE2E31' }}
+                    trackColor={{ false: themeColors.border, true: '#FE2E31' }}
                     thumbColor="#FFFFFF"
                   />
                 </View>
@@ -222,13 +245,17 @@ export const ConnectedDevicesScreen: React.FC<Props> = ({ navigation }) => {
                 {/* 4. Heart Rate */}
                 <View style={styles.permRow}>
                   <View style={styles.permTextCol}>
-                    <Text style={styles.permTitle}>Heart rate</Text>
-                    <Text style={styles.permSub}>Average BPM on workout summary</Text>
+                    <Text style={[styles.permTitle, { color: themeColors.textHeading }]}>
+                      Heart rate
+                    </Text>
+                    <Text style={[styles.permSub, { color: themeColors.textSecondary }]}>
+                      Average BPM on workout summary
+                    </Text>
                   </View>
                   <Switch
                     value={devices.readHeartRate}
                     onValueChange={() => togglePermission('readHeartRate')}
-                    trackColor={{ false: '#E0E0E0', true: '#FE2E31' }}
+                    trackColor={{ false: themeColors.border, true: '#FE2E31' }}
                     thumbColor="#FFFFFF"
                   />
                 </View>
@@ -236,13 +263,17 @@ export const ConnectedDevicesScreen: React.FC<Props> = ({ navigation }) => {
                 {/* 5. Write Workouts */}
                 <View style={styles.permRow}>
                   <View style={styles.permTextCol}>
-                    <Text style={styles.permTitle}>Save workouts to Health</Text>
-                    <Text style={styles.permSub}>Sync completed PulseFit sessions</Text>
+                    <Text style={[styles.permTitle, { color: themeColors.textHeading }]}>
+                      Save workouts to Health
+                    </Text>
+                    <Text style={[styles.permSub, { color: themeColors.textSecondary }]}>
+                      Sync completed PulseFit sessions
+                    </Text>
                   </View>
                   <Switch
                     value={devices.writeWorkouts}
                     onValueChange={() => togglePermission('writeWorkouts')}
-                    trackColor={{ false: '#E0E0E0', true: '#FE2E31' }}
+                    trackColor={{ false: themeColors.border, true: '#FE2E31' }}
                     thumbColor="#FFFFFF"
                   />
                 </View>
@@ -266,22 +297,34 @@ export const ConnectedDevicesScreen: React.FC<Props> = ({ navigation }) => {
         </View>
 
         {/* Section 2: Smart Scales Card */}
-        <View style={styles.deviceCard}>
+        <View
+          style={[
+            styles.deviceCard,
+            { backgroundColor: themeColors.surface, borderColor: themeColors.border },
+          ]}
+        >
           <View style={styles.cardHeader}>
-            <View style={[styles.deviceIconCircle, { backgroundColor: '#F5F5F5' }]}>
-              <DevicesIcon size={22} color="#777777" />
+            <View style={[styles.deviceIconCircle, { backgroundColor: themeColors.surfaceSecondary }]}>
+              <DevicesIcon size={22} color={themeColors.textMuted} />
             </View>
             <View style={styles.deviceInfoCol}>
-              <Text style={styles.deviceName}>Smart scale</Text>
-              <Text style={styles.deviceStatus}>Log weight automatically</Text>
+              <Text style={[styles.deviceName, { color: themeColors.textHeading }]}>
+                Smart scale
+              </Text>
+              <Text style={[styles.deviceStatus, { color: themeColors.textSecondary }]}>
+                Log weight automatically
+              </Text>
             </View>
-            <Text style={styles.notSetUpText}>Not set up</Text>
+            <Text style={[styles.notSetUpText, { color: themeColors.textMuted }]}>Not set up</Text>
           </View>
 
-          <View style={styles.cardDivider} />
+          <View style={[styles.cardDivider, { backgroundColor: themeColors.border }]} />
 
           <TouchableOpacity
-            style={styles.addScaleBtn}
+            style={[
+              styles.addScaleBtn,
+              { backgroundColor: themeColors.surfaceSecondary, borderColor: themeColors.border },
+            ]}
             onPress={() =>
               Alert.alert(
                 'Add Smart Scale',
@@ -290,7 +333,9 @@ export const ConnectedDevicesScreen: React.FC<Props> = ({ navigation }) => {
             }
             activeOpacity={0.8}
           >
-            <Text style={styles.addScaleBtnText}>Add a scale</Text>
+            <Text style={[styles.addScaleBtnText, { color: themeColors.textHeading }]}>
+              Add a scale
+            </Text>
           </TouchableOpacity>
         </View>
 

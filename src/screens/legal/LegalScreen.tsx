@@ -12,6 +12,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../../types/navigation.types';
 import { useAuth } from '../../context/AuthContext';
+import { useAppPreferences } from '../../context/PreferencesContext';
 import { ScreenHeader } from '../../components/common/ScreenHeader';
 import { exportAndShareUserData } from '../../utils/dataExport';
 import {
@@ -118,12 +119,13 @@ const LegalDocumentScreen: React.FC<{
   navigation: any;
 }> = ({ kind, navigation }) => {
   const { isAuthenticated } = useAuth();
+  const { themeColors, t } = useAppPreferences();
   const [exporting, setExporting] = useState(false);
 
   const titleMap: Record<LegalKind, string> = {
-    terms: 'Terms of service',
-    privacy: 'Privacy policy',
-    health: 'Health data notice',
+    terms: t('termsTitle'),
+    privacy: t('privacyTitle'),
+    health: t('healthDataTitle'),
   };
 
   const handleExport = async () => {
@@ -137,37 +139,57 @@ const LegalDocumentScreen: React.FC<{
 
   if (kind === 'health') {
     return (
-      <SafeAreaView style={styles.container}>
+      <SafeAreaView style={[styles.container, { backgroundColor: themeColors.background }]}>
         <ScreenHeader title={titleMap.health} />
         <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-          <Text style={styles.introText}>
+          <Text style={[styles.introText, { color: themeColors.textSecondary }]}>
             PulseFit only reads the{' '}
             {Platform.OS === 'ios' ? 'Apple Health' : 'Apple Health and Google Fit'} data you allow.
             You can change this at any time.
           </Text>
 
-          <View style={styles.healthListCard}>
+          <View
+            style={[
+              styles.healthListCard,
+              { backgroundColor: themeColors.surface, borderColor: themeColors.border },
+            ]}
+          >
             {HEALTH_DATA_ROWS.map((row, idx) => (
               <React.Fragment key={row.key}>
                 <View style={styles.healthRow}>
-                  <View style={styles.healthIconCircle}>{row.icon}</View>
+                  <View style={[styles.healthIconCircle, { backgroundColor: themeColors.primarySoft }]}>
+                    {row.icon}
+                  </View>
                   <View style={styles.healthTextCol}>
-                    <Text style={styles.healthRowTitle}>{row.title}</Text>
-                    <Text style={styles.healthRowSub}>{row.subtitle}</Text>
+                    <Text style={[styles.healthRowTitle, { color: themeColors.textHeading }]}>
+                      {row.title}
+                    </Text>
+                    <Text style={[styles.healthRowSub, { color: themeColors.textMuted }]}>
+                      {row.subtitle}
+                    </Text>
                   </View>
                 </View>
-                {idx < HEALTH_DATA_ROWS.length - 1 ? <View style={styles.divider} /> : null}
+                {idx < HEALTH_DATA_ROWS.length - 1 ? (
+                  <View style={[styles.divider, { backgroundColor: themeColors.border }]} />
+                ) : null}
               </React.Fragment>
             ))}
           </View>
 
           {/* How we handle it (Figma #2426:1956) */}
-          <View style={styles.handlingCard}>
+          <View
+            style={[
+              styles.handlingCard,
+              { backgroundColor: themeColors.primarySoft, borderColor: themeColors.primaryBorder },
+            ]}
+          >
             <View style={styles.handlingTitleRow}>
               <ShieldCheckIcon size={18} color="#FE2E31" />
-              <Text style={styles.handlingTitle}>How we handle it</Text>
+              <Text style={[styles.handlingTitle, { color: themeColors.textHeading }]}>
+                How we handle it
+              </Text>
             </View>
-            <Text style={styles.handlingBody}>
+            <Text style={[styles.handlingBody, { color: themeColors.textMuted }]}>
               We use health data only to run PulseFit features for you. It is never used for
               advertising and never sold to third parties.
             </Text>
@@ -175,7 +197,10 @@ const LegalDocumentScreen: React.FC<{
 
           {isAuthenticated ? (
             <TouchableOpacity
-              style={styles.inlineLinkBtn}
+              style={[
+                styles.inlineLinkBtn,
+                { backgroundColor: themeColors.surface, borderColor: themeColors.border },
+              ]}
               onPress={() => navigation.navigate('ConnectedDevices')}
               activeOpacity={0.75}
             >
@@ -183,12 +208,19 @@ const LegalDocumentScreen: React.FC<{
             </TouchableOpacity>
           ) : null}
 
-          <View style={styles.disclaimerCard}>
+          <View
+            style={[
+              styles.disclaimerCard,
+              { backgroundColor: themeColors.surface, borderColor: themeColors.border },
+            ]}
+          >
             <View style={styles.handlingTitleRow}>
               <InfoCircleIcon size={18} color="#FE2E31" />
-              <Text style={styles.handlingTitle}>Medical notice</Text>
+              <Text style={[styles.handlingTitle, { color: themeColors.textHeading }]}>
+                Medical notice
+              </Text>
             </View>
-            <Text style={styles.disclaimerText}>
+            <Text style={[styles.disclaimerText, { color: themeColors.textMuted }]}>
               PulseFit doesn’t diagnose or treat health conditions.
             </Text>
           </View>
@@ -200,16 +232,20 @@ const LegalDocumentScreen: React.FC<{
   const sections = kind === 'terms' ? TERMS_SECTIONS : PRIVACY_SECTIONS;
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={[styles.container, { backgroundColor: themeColors.background }]}>
       <ScreenHeader title={titleMap[kind]} />
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        <Text style={styles.updatedAt}>Last updated 2026</Text>
+        <Text style={[styles.updatedAt, { color: themeColors.textMuted }]}>Last updated 2026</Text>
 
         <View style={styles.sectionsList}>
           {sections.map((section) => (
             <View key={section.heading} style={styles.sectionBlock}>
-              <Text style={styles.sectionHeading}>{section.heading}</Text>
-              <Text style={styles.sectionBody}>{section.body}</Text>
+              <Text style={[styles.sectionHeading, { color: themeColors.textHeading }]}>
+                {section.heading}
+              </Text>
+              <Text style={[styles.sectionBody, { color: themeColors.textSecondary }]}>
+                {section.body}
+              </Text>
             </View>
           ))}
         </View>
@@ -217,7 +253,10 @@ const LegalDocumentScreen: React.FC<{
         {kind === 'privacy' && isAuthenticated ? (
           <View style={styles.privacyActions}>
             <TouchableOpacity
-              style={styles.exportButton}
+              style={[
+                styles.exportButton,
+                { backgroundColor: themeColors.primarySoft, borderColor: themeColors.primaryBorder },
+              ]}
               onPress={handleExport}
               disabled={exporting}
               activeOpacity={0.85}
@@ -225,7 +264,7 @@ const LegalDocumentScreen: React.FC<{
               {exporting ? (
                 <ActivityIndicator size="small" color="#FE2E31" />
               ) : (
-                <Text style={styles.exportButtonText}>Download my data</Text>
+                <Text style={styles.exportButtonText}>{t('downloadMyData')}</Text>
               )}
             </TouchableOpacity>
           </View>

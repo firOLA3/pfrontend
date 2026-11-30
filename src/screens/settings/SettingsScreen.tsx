@@ -170,10 +170,10 @@ export const SettingsScreen: React.FC<Props> = ({ navigation }) => {
             <View style={styles.toggleRow}>
               <View style={styles.toggleTextCol}>
                 <Text style={[styles.rowTitle, { color: themeColors.textHeading }]}>
-                  Measurement Units
+                  {t('unitsLabel')}
                 </Text>
                 <Text style={[styles.rowSubtitle, { color: themeColors.textMuted }]}>
-                  {units === 'metric' ? 'Metric (kg, cm)' : 'Imperial (lbs, in)'}
+                  {units === 'metric' ? `${t('metric')} (kg, cm)` : `${t('imperial')} (lbs, in)`}
                 </Text>
               </View>
               <TouchableOpacity
@@ -207,7 +207,7 @@ export const SettingsScreen: React.FC<Props> = ({ navigation }) => {
               activeOpacity={0.7}
             >
               <Text style={[styles.rowTitle, { color: themeColors.textHeading }]}>
-                Edit Profile Information
+                {t('editProfileTitle')}
               </Text>
               <ArrowRightIcon size={18} color={themeColors.textMuted} />
             </TouchableOpacity>
@@ -220,7 +220,7 @@ export const SettingsScreen: React.FC<Props> = ({ navigation }) => {
               activeOpacity={0.7}
             >
               <Text style={[styles.rowTitle, { color: themeColors.textHeading }]}>
-                {hasPremium ? 'Manage Subscription' : 'PulseFit Premium'}
+                {hasPremium ? t('subscriptionTitle') : t('premiumTitle')}
               </Text>
               <ArrowRightIcon size={18} color={themeColors.textMuted} />
             </TouchableOpacity>
@@ -234,7 +234,7 @@ export const SettingsScreen: React.FC<Props> = ({ navigation }) => {
               activeOpacity={0.7}
             >
               <Text style={[styles.rowTitle, { color: themeColors.textHeading }]}>
-                {isExportingData ? 'Preparing Your Data...' : 'Download My Data'}
+                {isExportingData ? 'Preparing Your Data...' : t('downloadMyData')}
               </Text>
               {isExportingData ? (
                 <ActivityIndicator size="small" color="#FE2E31" />
@@ -250,7 +250,7 @@ export const SettingsScreen: React.FC<Props> = ({ navigation }) => {
               onPress={handleLogout}
               activeOpacity={0.7}
             >
-              <Text style={[styles.rowTitle, { color: '#FE2E31' }]}>Log Out</Text>
+              <Text style={[styles.rowTitle, { color: '#FE2E31' }]}>{t('logOut')}</Text>
               <ArrowRightIcon size={18} color="#FE2E31" />
             </TouchableOpacity>
           </View>
@@ -270,7 +270,7 @@ export const SettingsScreen: React.FC<Props> = ({ navigation }) => {
             }}
             activeOpacity={0.8}
           >
-            <Text style={styles.deleteCardBtnText}>Delete Account</Text>
+            <Text style={styles.deleteCardBtnText}>{t('deleteAccount')}</Text>
             <Text style={[styles.deleteCardBtnSub, { color: themeColors.textMuted }]}>
               Permanently remove your profile and all workout history
             </Text>

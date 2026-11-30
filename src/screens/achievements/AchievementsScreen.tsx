@@ -12,6 +12,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../../types/navigation.types';
 import { useAuth } from '../../context/AuthContext';
+import { useAppPreferences } from '../../context/PreferencesContext';
 import {
   achievementService,
   IAchievementsData,
@@ -31,6 +32,7 @@ type TabType = 'Badges' | 'Milestones';
 
 export const AchievementsScreen: React.FC<Props> = ({ navigation }) => {
   const { user } = useAuth();
+  const { themeColors, t } = useAppPreferences();
   const [activeTab, setActiveTab] = useState<TabType>('Milestones');
   const [data, setData] = useState<IAchievementsData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -72,11 +74,11 @@ export const AchievementsScreen: React.FC<Props> = ({ navigation }) => {
   const inProgressCount = data?.inProgressMilestones ?? (milestones.length - completedCount);
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={[styles.container, { backgroundColor: themeColors.background }]}>
       {/* Top Header Bar */}
-      <View style={styles.header}>
+      <View style={[styles.header, { borderBottomColor: themeColors.border }]}>
         <TouchableOpacity
-          style={styles.backButton}
+          style={[styles.backButton, { backgroundColor: themeColors.surfaceSecondary }]}
           onPress={() => {
             if (navigation.canGoBack()) {
               navigation.goBack();
@@ -87,10 +89,12 @@ export const AchievementsScreen: React.FC<Props> = ({ navigation }) => {
           activeOpacity={0.7}
         >
           <View style={{ transform: [{ rotate: '180deg' }] }}>
-            <ArrowRightIcon size={20} color="#111111" />
+            <ArrowRightIcon size={20} color={themeColors.textHeading} />
           </View>
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Achievements</Text>
+        <Text style={[styles.headerTitle, { color: themeColors.textHeading }]}>
+          {t('achievementsTitle')}
+        </Text>
         <View style={{ width: 36 }} />
       </View>
 
@@ -112,19 +116,26 @@ export const AchievementsScreen: React.FC<Props> = ({ navigation }) => {
           }
         >
           {/* Level & Points Banner */}
-          <View style={styles.levelCard}>
+          <View
+            style={[
+              styles.levelCard,
+              { backgroundColor: themeColors.primarySoft, borderColor: themeColors.primaryBorder },
+            ]}
+          >
             <View style={styles.levelRow}>
               <View style={styles.levelBadgeCircle}>
                 <Text style={styles.levelNumberText}>L{level}</Text>
               </View>
               <View style={styles.levelTextCol}>
-                <Text style={styles.levelTitle}>Level {level} Athlete</Text>
-                <Text style={styles.levelSub}>
+                <Text style={[styles.levelTitle, { color: themeColors.textHeading }]}>
+                  Level {level} Athlete
+                </Text>
+                <Text style={[styles.levelSub, { color: themeColors.textSecondary }]}>
                   {points.toLocaleString()} / {nextLevelPoints.toLocaleString()} points to Level {level + 1}
                 </Text>
               </View>
             </View>
-            <View style={styles.levelTrack}>
+            <View style={[styles.levelTrack, { backgroundColor: themeColors.surfaceSecondary }]}>
               <View
                 style={[
                   styles.levelFill,
@@ -135,20 +146,24 @@ export const AchievementsScreen: React.FC<Props> = ({ navigation }) => {
           </View>
 
           {/* Tab Toggle Row (Figma #2353:1624) */}
-          <View style={styles.tabContainer}>
+          <View style={[styles.tabContainer, { backgroundColor: themeColors.surfaceSecondary }]}>
             {(['Badges', 'Milestones'] as TabType[]).map((tab) => {
               const isSelected = activeTab === tab;
               return (
                 <TouchableOpacity
                   key={tab}
-                  style={[styles.tabButton, isSelected && styles.tabButtonActive]}
+                  style={[
+                    styles.tabButton,
+                    isSelected && [styles.tabButtonActive, { backgroundColor: themeColors.surface }],
+                  ]}
                   onPress={() => setActiveTab(tab)}
                   activeOpacity={0.8}
                 >
                   <Text
                     style={[
                       styles.tabButtonText,
-                      isSelected && styles.tabButtonTextActive,
+                      { color: themeColors.textSecondary },
+                      isSelected && { color: themeColors.textHeading, fontWeight: '700' },
                     ]}
                   >
                     {tab}
@@ -159,7 +174,7 @@ export const AchievementsScreen: React.FC<Props> = ({ navigation }) => {
           </View>
 
           {/* Status Subtitle (Figma #2353:1635) */}
-          <Text style={styles.subtitle}>
+          <Text style={[styles.subtitle, { color: themeColors.textMuted }]}>
             {completedCount} completed · {inProgressCount} in progress
           </Text>
 
@@ -167,12 +182,19 @@ export const AchievementsScreen: React.FC<Props> = ({ navigation }) => {
             /* Milestones List (Figma #2353:1637) */
             <View style={styles.milestonesList}>
               {milestones.map((item) => (
-                <View key={item.id} style={styles.milestoneCard}>
+                <View
+                  key={item.id}
+                  style={[
+                    styles.milestoneCard,
+                    { backgroundColor: themeColors.surface, borderColor: themeColors.border },
+                  ]}
+                >
                   <View style={styles.milestoneTopRow}>
                     <View
                       style={[
                         styles.milestoneIconCircle,
-                        item.completed && styles.milestoneIconCompleted,
+                        { backgroundColor: themeColors.surfaceSecondary },
+                        item.completed && { backgroundColor: themeColors.primarySoft },
                       ]}
                     >
                       {item.id.includes('streak') ? (
@@ -180,22 +202,24 @@ export const AchievementsScreen: React.FC<Props> = ({ navigation }) => {
                       ) : (
                         <TrophyMenuIcon
                           size={18}
-                          color={item.completed ? '#FE2E31' : '#888888'}
+                          color={item.completed ? '#FE2E31' : themeColors.textMuted}
                         />
                       )}
                     </View>
 
                     <View style={styles.milestoneTextCol}>
                       <View style={styles.milestoneTitleRow}>
-                        <Text style={styles.milestoneTitle}>{item.title}</Text>
-                        <Text style={styles.progressFraction}>
+                        <Text style={[styles.milestoneTitle, { color: themeColors.textHeading }]}>
+                          {item.title}
+                        </Text>
+                        <Text style={[styles.progressFraction, { color: themeColors.textSecondary }]}>
                           {item.current.toLocaleString()} / {item.target.toLocaleString()}{' '}
                           {item.unit || ''}
                         </Text>
                       </View>
 
                       {/* Progress Track */}
-                      <View style={styles.progressTrack}>
+                      <View style={[styles.progressTrack, { backgroundColor: themeColors.surfaceSecondary }]}>
                         <View
                           style={[
                             styles.progressFill,
@@ -217,22 +241,28 @@ export const AchievementsScreen: React.FC<Props> = ({ navigation }) => {
                   key={b.id}
                   style={[
                     styles.badgeCard,
-                    b.unlocked ? styles.badgeUnlocked : styles.badgeLocked,
+                    b.unlocked
+                      ? { backgroundColor: themeColors.surface, borderColor: themeColors.primaryBorder }
+                      : { backgroundColor: themeColors.surfaceSecondary, borderColor: themeColors.border },
                   ]}
                 >
                   <View
                     style={[
                       styles.badgeCircle,
-                      b.unlocked ? styles.badgeCircleUnlocked : styles.badgeCircleLocked,
+                      b.unlocked
+                        ? { backgroundColor: themeColors.primarySoft }
+                        : { backgroundColor: themeColors.background },
                     ]}
                   >
                     <TrophyMenuIcon
                       size={24}
-                      color={b.unlocked ? '#FE2E31' : '#AAAAAA'}
+                      color={b.unlocked ? '#FE2E31' : themeColors.textMuted}
                     />
                   </View>
-                  <Text style={styles.badgeName}>{b.title}</Text>
-                  <Text style={styles.badgeDesc} numberOfLines={2}>
+                  <Text style={[styles.badgeName, { color: themeColors.textHeading }]}>
+                    {b.title}
+                  </Text>
+                  <Text style={[styles.badgeDesc, { color: themeColors.textMuted }]} numberOfLines={2}>
                     {b.description}
                   </Text>
                   {b.unlocked && (

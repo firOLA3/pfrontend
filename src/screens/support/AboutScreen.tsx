@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../../types/navigation.types';
 import { ScreenHeader } from '../../components/common/ScreenHeader';
+import { useAppPreferences } from '../../context/PreferencesContext';
 import {
   ArrowRightIcon,
   InfoCircleIcon,
@@ -13,17 +14,18 @@ import {
 type Props = NativeStackScreenProps<RootStackParamList, 'About'>;
 
 export const AboutScreen: React.FC<Props> = ({ navigation }) => {
+  const { themeColors, t } = useAppPreferences();
   const rows: Array<{ label: string; route: keyof RootStackParamList }> = [
-    { label: 'Terms of service', route: 'TermsOfService' },
-    { label: 'Privacy policy', route: 'PrivacyPolicy' },
-    { label: 'Health data notice', route: 'HealthDataNotice' },
-    { label: 'Rate PulseFit', route: 'RateApp' },
-    { label: 'Send feedback', route: 'SendFeedback' },
+    { label: t('termsTitle'), route: 'TermsOfService' },
+    { label: t('privacyTitle'), route: 'PrivacyPolicy' },
+    { label: t('healthDataTitle'), route: 'HealthDataNotice' },
+    { label: t('rateAppTitle'), route: 'RateApp' },
+    { label: t('sendFeedbackTitle'), route: 'SendFeedback' },
   ];
 
   return (
-    <SafeAreaView style={styles.container}>
-      <ScreenHeader title="About" />
+    <SafeAreaView style={[styles.container, { backgroundColor: themeColors.background }]}>
+      <ScreenHeader title={t('aboutTitle')} />
 
       <ScrollView
         contentContainerStyle={styles.scrollContent}
@@ -31,18 +33,28 @@ export const AboutScreen: React.FC<Props> = ({ navigation }) => {
       >
         {/* Brand Identity Hero (Figma #2420:499) */}
         <View style={styles.brandHero}>
-          <View style={styles.logoMark}>
+          <View
+            style={[
+              styles.logoMark,
+              { backgroundColor: themeColors.primarySoft, borderColor: themeColors.primaryBorder },
+            ]}
+          >
             <PulseFitLogoIcon width={62} height={36} color="#FE2E31" />
           </View>
           <View style={styles.wordmarkRow}>
-            <Text style={styles.wordmarkPulse}>Pulse</Text>
+            <Text style={[styles.wordmarkPulse, { color: themeColors.textPrimary }]}>Pulse</Text>
             <Text style={styles.wordmarkFit}>Fit</Text>
           </View>
-          <Text style={styles.versionText}>Version 1.0.0 (100)</Text>
+          <Text style={[styles.versionText, { color: themeColors.textMuted }]}>Version 1.0.0 (100)</Text>
         </View>
 
         {/* Legal & Action Rows (Figma #2420:673) */}
-        <View style={styles.linksCard}>
+        <View
+          style={[
+            styles.linksCard,
+            { backgroundColor: themeColors.surface, borderColor: themeColors.border },
+          ]}
+        >
           {rows.map((item, idx) => (
             <React.Fragment key={item.label}>
               <TouchableOpacity
@@ -50,36 +62,54 @@ export const AboutScreen: React.FC<Props> = ({ navigation }) => {
                 onPress={() => navigation.navigate(item.route as any)}
                 activeOpacity={0.7}
               >
-                <Text style={styles.linkRowLabel}>{item.label}</Text>
-                <ArrowRightIcon size={18} color="#888888" />
+                <Text style={[styles.linkRowLabel, { color: themeColors.textHeading }]}>
+                  {item.label}
+                </Text>
+                <ArrowRightIcon size={18} color={themeColors.textMuted} />
               </TouchableOpacity>
-              {idx < rows.length - 1 ? <View style={styles.divider} /> : null}
+              {idx < rows.length - 1 ? (
+                <View style={[styles.divider, { backgroundColor: themeColors.border }]} />
+              ) : null}
             </React.Fragment>
           ))}
         </View>
 
         {/* RepDB Exercise Library Attribution Card */}
-        <View style={styles.attributionCard}>
-          <Text style={styles.cardHeading}>Exercise Library Attribution</Text>
-          <Text style={styles.cardBody}>
+        <View
+          style={[
+            styles.attributionCard,
+            { backgroundColor: themeColors.surface, borderColor: themeColors.border },
+          ]}
+        >
+          <Text style={[styles.cardHeading, { color: themeColors.textHeading }]}>
+            Exercise Library Attribution
+          </Text>
+          <Text style={[styles.cardBody, { color: themeColors.textMuted }]}>
             Exercise illustrations, anatomical visuals, and form guidance within PulseFit are
             powered in part by RepDB exercise data resources.
           </Text>
         </View>
 
         {/* Bottom Medical Notice Card (Figma #2420:567) */}
-        <View style={styles.noticeCard}>
+        <View
+          style={[
+            styles.noticeCard,
+            { backgroundColor: themeColors.primarySoft, borderColor: themeColors.primaryBorder },
+          ]}
+        >
           <View style={styles.noticeHeader}>
             <InfoCircleIcon size={18} color="#FE2E31" />
-            <Text style={styles.cardHeading}>Medical notice</Text>
+            <Text style={[styles.cardHeading, { color: themeColors.textHeading }]}>
+              Medical notice
+            </Text>
           </View>
-          <Text style={styles.cardBody}>
+          <Text style={[styles.cardBody, { color: themeColors.textMuted }]}>
             PulseFit doesn’t give medical advice. Check with your doctor before starting a new
             exercise program.
           </Text>
         </View>
 
-        <Text style={styles.copyrightText}>© 2026 PulseFit</Text>
+        <Text style={[styles.copyrightText, { color: themeColors.textMuted }]}>© 2026 PulseFit</Text>
       </ScrollView>
     </SafeAreaView>
   );

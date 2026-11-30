@@ -178,7 +178,7 @@ export const ProfileScreen: React.FC<Props> = ({ navigation }) => {
             onPress={() => navigation.navigate('ConnectedDevices')}
           >
             <Text style={[styles.menuItemLabel, { color: themeColors.textPrimary }]}>
-              Connected Devices
+              {t('connectedDevicesTitle')}
             </Text>
             <ArrowRightIcon size={18} color={themeColors.textMuted} />
           </TouchableOpacity>
@@ -233,7 +233,7 @@ export const ProfileScreen: React.FC<Props> = ({ navigation }) => {
             onPress={() => navigation.navigate('HelpSupport')}
           >
             <Text style={[styles.menuItemLabel, { color: themeColors.textPrimary }]}>
-              Help & Support
+              {t('helpSupportTitle')}
             </Text>
             <ArrowRightIcon size={18} color={themeColors.textMuted} />
           </TouchableOpacity>
@@ -244,7 +244,7 @@ export const ProfileScreen: React.FC<Props> = ({ navigation }) => {
             onPress={() => navigation.navigate('About')}
           >
             <Text style={[styles.menuItemLabel, { color: themeColors.textPrimary }]}>
-              About PulseFit
+              {t('aboutTitle')}
             </Text>
             <ArrowRightIcon size={18} color={themeColors.textMuted} />
           </TouchableOpacity>
@@ -255,7 +255,7 @@ export const ProfileScreen: React.FC<Props> = ({ navigation }) => {
             onPress={() => navigation.navigate('RateApp')}
           >
             <Text style={[styles.menuItemLabel, { color: themeColors.textPrimary }]}>
-              Rate PulseFit
+              {t('rateAppTitle')}
             </Text>
             <ArrowRightIcon size={18} color={themeColors.textMuted} />
           </TouchableOpacity>
@@ -266,7 +266,7 @@ export const ProfileScreen: React.FC<Props> = ({ navigation }) => {
             onPress={() => navigation.navigate('TermsOfService')}
           >
             <Text style={[styles.menuItemLabel, { color: themeColors.textPrimary }]}>
-              Terms of Service
+              {t('termsTitle')}
             </Text>
             <ArrowRightIcon size={18} color={themeColors.textMuted} />
           </TouchableOpacity>
@@ -277,7 +277,7 @@ export const ProfileScreen: React.FC<Props> = ({ navigation }) => {
             onPress={() => navigation.navigate('PrivacyPolicy')}
           >
             <Text style={[styles.menuItemLabel, { color: themeColors.textPrimary }]}>
-              Privacy Policy
+              {t('privacyTitle')}
             </Text>
             <ArrowRightIcon size={18} color={themeColors.textMuted} />
           </TouchableOpacity>
@@ -288,7 +288,7 @@ export const ProfileScreen: React.FC<Props> = ({ navigation }) => {
             onPress={() => navigation.navigate('HealthDataNotice')}
           >
             <Text style={[styles.menuItemLabel, { color: themeColors.textPrimary }]}>
-              Health Data Notice
+              {t('healthDataTitle')}
             </Text>
             <ArrowRightIcon size={18} color={themeColors.textMuted} />
           </TouchableOpacity>
@@ -305,7 +305,9 @@ export const ProfileScreen: React.FC<Props> = ({ navigation }) => {
             style={styles.menuItem}
             onPress={() => setLogoutModalVisible(true)}
           >
-            <Text style={[styles.menuItemLabel, { color: themeColors.textPrimary }]}>Log Out</Text>
+            <Text style={[styles.menuItemLabel, { color: themeColors.textPrimary }]}>
+              {t('logOut')}
+            </Text>
             <ArrowRightIcon size={18} color={themeColors.textMuted} />
           </TouchableOpacity>
 
@@ -313,7 +315,9 @@ export const ProfileScreen: React.FC<Props> = ({ navigation }) => {
             style={styles.menuItem}
             onPress={() => setDeleteModalVisible(true)}
           >
-            <Text style={[styles.menuItemLabel, { color: colors.error }]}>Delete Account</Text>
+            <Text style={[styles.menuItemLabel, { color: colors.error }]}>
+              {t('deleteAccount')}
+            </Text>
             <ArrowRightIcon size={18} color={colors.error} />
           </TouchableOpacity>
         </View>

@@ -7,26 +7,48 @@ import {
   SafeAreaView,
   ScrollView,
   Switch,
+  Platform,
 } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { OnboardingStackParamList } from '../../types/navigation.types';
 import { colors, spacing } from '../../theme';
 import { userService } from '../../services/user.service';
+import { notificationService } from '../../services/notification.service';
 import { useAuth } from '../../context/AuthContext';
+import { useAppPreferences } from '../../context/PreferencesContext';
 import { BellIcon } from '../../components/icons';
 
 type Props = NativeStackScreenProps<OnboardingStackParamList, 'Permissions'>;
 
 export const PermissionsScreen: React.FC<Props> = ({ navigation }) => {
-  const { updateUser } = useAuth();
+  const { user, updateUser } = useAuth();
+  const { themeColors } = useAppPreferences();
   const [notificationsAllowed, setNotificationsAllowed] = useState(true);
   const [healthKitAllowed, setHealthKitAllowed] = useState(true);
 
-  const handleAllowAndContinue = () => {
+  const handleAllowAndContinue = async () => {
+    let notifGranted = false;
+    if (notificationsAllowed) {
+      const reg = await notificationService.requestPermissionsAndRegister({ promptIfNeeded: true });
+      notifGranted = reg.granted;
+      if (notifGranted && user?.onboarding?.remindersEnabled !== false) {
+        const days = user?.onboarding?.weeklyDays?.length
+          ? user.onboarding.weeklyDays
+          : ['Mon', 'Wed', 'Fri'];
+        await notificationService.scheduleWorkoutReminders(
+          days,
+          user?.onboarding?.preferredTime || '07:00 AM',
+          true
+        );
+      }
+    } else {
+      await notificationService.cancelAllReminders();
+    }
+
     userService
       .updateOnboarding({
         step: 6,
-        notificationsAllowed,
+        notificationsAllowed: notificationsAllowed ? notifGranted : false,
         healthKitConnected: healthKitAllowed,
       })
       .then((res) => {
@@ -51,13 +73,16 @@ export const PermissionsScreen: React.FC<Props> = ({ navigation }) => {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={[styles.container, { backgroundColor: themeColors.background }]}>
       <View style={styles.header}>
-        <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
-          <Text style={styles.backButtonText}>←</Text>
+        <TouchableOpacity
+          style={[styles.backButton, { backgroundColor: themeColors.surfaceSecondary }]}
+          onPress={() => navigation.goBack()}
+        >
+          <Text style={[styles.backButtonText, { color: themeColors.textPrimary }]}>←</Text>
         </TouchableOpacity>
         {/* Progress: Step 5 of 5 */}
-        <View style={styles.progressBarContainer}>
+        <View style={[styles.progressBarContainer, { backgroundColor: themeColors.surfaceSecondary }]}>
           <View style={[styles.progressBar, { width: '100%' }]} />
         </View>
         <View style={{ width: 40 }} />
@@ -65,47 +90,59 @@ export const PermissionsScreen: React.FC<Props> = ({ navigation }) => {
 
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         <View style={styles.titleBlock}>
-          <Text style={styles.title}>Stay on track</Text>
-          <Text style={styles.subtitle}>
+          <Text style={[styles.title, { color: themeColors.textPrimary }]}>Stay on track</Text>
+          <Text style={[styles.subtitle, { color: themeColors.textSecondary }]}>
             Two quick permissions make PulseFit work better. You stay in control.
           </Text>
         </View>
 
         <View style={styles.cardList}>
           {/* Notification Permission Card */}
-          <View style={styles.permissionCard}>
+          <View
+            style={[
+              styles.permissionCard,
+              { backgroundColor: themeColors.surface, borderColor: themeColors.border },
+            ]}
+          >
             <View style={styles.cardHeader}>
-              <View style={styles.iconCircle}>
-                <BellIcon size={22} color={colors.primary} />
+              <View style={[styles.iconCircle, { backgroundColor: themeColors.primarySoft }]}>
+                <BellIcon size={22} color={themeColors.primary} />
               </View>
               <Switch
                 value={notificationsAllowed}
                 onValueChange={setNotificationsAllowed}
-                trackColor={{ false: colors.border, true: colors.primary }}
+                trackColor={{ false: themeColors.border, true: themeColors.primary }}
                 thumbColor={colors.white}
               />
             </View>
-            <Text style={styles.cardTitle}>Notifications</Text>
-            <Text style={styles.cardDescription}>
+            <Text style={[styles.cardTitle, { color: themeColors.textPrimary }]}>Notifications</Text>
+            <Text style={[styles.cardDescription, { color: themeColors.textSecondary }]}>
               Remind you when it’s time to workout and celebrate your consistency milestones.
             </Text>
           </View>
 
-          {/* Apple Health Permission Card */}
-          <View style={styles.permissionCard}>
+          {/* Apple Health / Health Sync Permission Card */}
+          <View
+            style={[
+              styles.permissionCard,
+              { backgroundColor: themeColors.surface, borderColor: themeColors.border },
+            ]}
+          >
             <View style={styles.cardHeader}>
-              <View style={[styles.iconCircle, { backgroundColor: '#FEE2E2' }]}>
+              <View style={[styles.iconCircle, { backgroundColor: themeColors.primarySoft }]}>
                 <Text style={styles.iconEmoji}>❤️</Text>
               </View>
               <Switch
                 value={healthKitAllowed}
                 onValueChange={setHealthKitAllowed}
-                trackColor={{ false: colors.border, true: colors.primary }}
+                trackColor={{ false: themeColors.border, true: themeColors.primary }}
                 thumbColor={colors.white}
               />
             </View>
-            <Text style={styles.cardTitle}>Apple Health</Text>
-            <Text style={styles.cardDescription}>
+            <Text style={[styles.cardTitle, { color: themeColors.textPrimary }]}>
+              {Platform.OS === 'ios' ? 'Apple Health' : 'Health Sync'}
+            </Text>
+            <Text style={[styles.cardDescription, { color: themeColors.textSecondary }]}>
               Sync your active calories, steps, and heart rate so your daily rings fill automatically.
             </Text>
           </View>
@@ -123,7 +160,7 @@ export const PermissionsScreen: React.FC<Props> = ({ navigation }) => {
         </TouchableOpacity>
 
         <TouchableOpacity onPress={handleMaybeLater} style={styles.skipButton}>
-          <Text style={styles.skipText}>Maybe later</Text>
+          <Text style={[styles.skipText, { color: themeColors.textSecondary }]}>Maybe later</Text>
         </TouchableOpacity>
       </View>
     </SafeAreaView>

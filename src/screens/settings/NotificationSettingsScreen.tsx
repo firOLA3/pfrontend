@@ -9,6 +9,7 @@ import {
   Modal,
   Alert,
   ActivityIndicator,
+  Linking,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -16,6 +17,7 @@ import { RootStackParamList } from '../../types/navigation.types';
 import { useAuth } from '../../context/AuthContext';
 import { useAppPreferences } from '../../context/PreferencesContext';
 import { userService } from '../../services/user.service';
+import { notificationService } from '../../services/notification.service';
 import { ScreenHeader } from '../../components/common/ScreenHeader';
 import { ArrowRightIcon, CloseIcon } from '../../components/icons';
 
@@ -120,9 +122,59 @@ export const NotificationSettingsScreen: React.FC<Props> = () => {
   };
 
   const handleToggle = async (key: ToggleKey, val: boolean) => {
+    if (val) {
+      const reg = await notificationService.requestPermissionsAndRegister({ promptIfNeeded: true });
+      if (!reg.granted) {
+        Alert.alert(
+          'Notifications Disabled',
+          'Enable notifications in your device settings so PulseFit can alert you.',
+          [
+            { text: 'Cancel', style: 'cancel' },
+            { text: 'Open Settings', onPress: () => Linking.openSettings().catch(() => {}) },
+          ]
+        );
+        return;
+      }
+    }
+
     const nextState = { ...settings, [key]: val };
     setSettings(nextState);
     await persistNotificationState(nextState);
+
+    if (key === 'workoutReminders') {
+      if (val) {
+        const days = user?.onboarding?.weeklyDays?.length
+          ? user.onboarding.weeklyDays
+          : ['Mon', 'Wed', 'Fri'];
+        await notificationService.scheduleWorkoutReminders(
+          days,
+          user?.onboarding?.preferredTime || '07:00 AM',
+          true
+        );
+      } else {
+        await notificationService.cancelAllReminders();
+      }
+    }
+  };
+
+  const handleSendTestAlert = async () => {
+    try {
+      const ok = await notificationService.sendTestNotification();
+      if (!ok) {
+        Alert.alert(
+          'Permission Needed',
+          'Grant notification permission in system settings to receive test alerts.',
+          [
+            { text: 'Cancel', style: 'cancel' },
+            { text: 'Open Settings', onPress: () => Linking.openSettings().catch(() => {}) },
+          ]
+        );
+        return;
+      }
+      Alert.alert('Test Scheduled', 'A PulseFit test notification will arrive in a moment.');
+    } catch {
+      Alert.alert('Unavailable', 'Test notifications are not supported on this device.');
+    }
   };
 
   const handleOpenQuietHours = () => {
@@ -185,7 +237,7 @@ export const NotificationSettingsScreen: React.FC<Props> = () => {
         </View>
 
         {/* Quiet Hours Section (Figma #2420:1113) */}
-        <Text style={[styles.sectionLabel, { color: themeColors.textMuted }]}>QUIET HOURS</Text>
+        <Text style={[styles.sectionLabel, { color: themeColors.textMuted }]}>{t('quietHours')}</Text>
         <TouchableOpacity
           style={[
             styles.quietCard,
@@ -203,6 +255,17 @@ export const NotificationSettingsScreen: React.FC<Props> = () => {
             </Text>
           </View>
           <ArrowRightIcon size={18} color={themeColors.textMuted} />
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={[
+            styles.testNotifBtn,
+            { backgroundColor: themeColors.primarySoft, borderColor: themeColors.primaryBorder },
+          ]}
+          onPress={handleSendTestAlert}
+          activeOpacity={0.8}
+        >
+          <Text style={styles.testNotifText}>Send test notification</Text>
         </TouchableOpacity>
       </ScrollView>
 
@@ -387,6 +450,18 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     paddingHorizontal: 16,
     paddingVertical: 16,
+  },
+  testNotifBtn: {
+    marginTop: 14,
+    borderRadius: 14,
+    borderWidth: 1,
+    paddingVertical: 13,
+    alignItems: 'center',
+  },
+  testNotifText: {
+    color: '#FE2E31',
+    fontSize: 14,
+    fontWeight: '700',
   },
   modalOverlay: {
     flex: 1,

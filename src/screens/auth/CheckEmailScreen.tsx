@@ -14,6 +14,7 @@ import {
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { AuthStackParamList } from '../../types/navigation.types';
 import { useAuth } from '../../context/AuthContext';
+import { useAppPreferences } from '../../context/PreferencesContext';
 import { colors, spacing } from '../../theme';
 
 type Props = NativeStackScreenProps<AuthStackParamList, 'CheckEmail'>;
@@ -21,6 +22,7 @@ type Props = NativeStackScreenProps<AuthStackParamList, 'CheckEmail'>;
 export const CheckEmailScreen: React.FC<Props> = ({ navigation, route }) => {
   const { email } = route.params;
   const { verifyEmail, resendCode } = useAuth();
+  const { themeColors } = useAppPreferences();
 
   const [digits, setDigits] = useState(['', '', '', '', '', '']);
   const [loading, setLoading] = useState(false);
@@ -101,7 +103,7 @@ export const CheckEmailScreen: React.FC<Props> = ({ navigation, route }) => {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={[styles.container, { backgroundColor: themeColors.background }]}>
       <KeyboardAvoidingView
         style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -109,17 +111,17 @@ export const CheckEmailScreen: React.FC<Props> = ({ navigation, route }) => {
         <View style={styles.content}>
           {/* Header */}
           <TouchableOpacity
-            style={styles.backButton}
+            style={[styles.backButton, { backgroundColor: themeColors.surfaceSecondary }]}
             onPress={() => navigation.goBack()}
           >
-            <Text style={styles.backButtonText}>←</Text>
+            <Text style={[styles.backButtonText, { color: themeColors.textPrimary }]}>←</Text>
           </TouchableOpacity>
 
           <View style={styles.headerBlock}>
-            <Text style={styles.title}>Check your email</Text>
-            <Text style={styles.subtitle}>
+            <Text style={[styles.title, { color: themeColors.textPrimary }]}>Check your email</Text>
+            <Text style={[styles.subtitle, { color: themeColors.textSecondary }]}>
               We sent a 6-digit code to{'\n'}
-              <Text style={styles.emailText}>{email}</Text>
+              <Text style={[styles.emailText, { color: themeColors.textPrimary }]}>{email}</Text>
             </Text>
           </View>
 
@@ -133,7 +135,17 @@ export const CheckEmailScreen: React.FC<Props> = ({ navigation, route }) => {
                 }}
                 style={[
                   styles.digitBox,
-                  digit ? styles.digitBoxActive : null,
+                  {
+                    backgroundColor: themeColors.surface,
+                    borderColor: themeColors.border,
+                    color: themeColors.textPrimary,
+                  },
+                  digit
+                    ? {
+                        borderColor: themeColors.primary,
+                        backgroundColor: themeColors.primarySoft,
+                      }
+                    : null,
                 ]}
                 keyboardType="number-pad"
                 maxLength={index === 0 ? 6 : 1}
@@ -161,9 +173,13 @@ export const CheckEmailScreen: React.FC<Props> = ({ navigation, route }) => {
 
           {/* Resend Cooldown Section */}
           <View style={styles.resendContainer}>
-            <Text style={styles.resendPrompt}>Didn’t receive the code? </Text>
+            <Text style={[styles.resendPrompt, { color: themeColors.textSecondary }]}>
+              Didn’t receive the code?{' '}
+            </Text>
             {cooldown > 0 ? (
-              <Text style={styles.cooldownText}>Resend in {cooldown}s</Text>
+              <Text style={[styles.cooldownText, { color: themeColors.textMuted }]}>
+                Resend in {cooldown}s
+              </Text>
             ) : (
               <TouchableOpacity onPress={handleResend} disabled={resending}>
                 <Text style={styles.resendLink}>

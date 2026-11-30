@@ -1,11 +1,16 @@
 {
   "expo": {
-    "name": "pfrontend",
+    "name": "PulseFit",
     "slug": "pfrontend",
     "scheme": "pulsefit",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#FE2E31"
+    },
     "userInterfaceStyle": "automatic",
     "backgroundColor": "#FE2E31",
     "ios": {
@@ -15,20 +20,48 @@
     "android": {
       "package": "com.pulsefit.app",
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#FE2E31",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "permissions": [
-        "android.permission.RECORD_AUDIO"
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.WRITE_CONTACTS"
       ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#FE2E31",
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 180,
+          "resizeMode": "contain",
+          "dark": {
+            "backgroundColor": "#FE2E31",
+            "image": "./assets/splash-icon.png"
+          }
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/android-icon-monochrome.png",
+          "color": "#FE2E31",
+          "defaultChannel": "workout-reminders"
+        }
+      ],
+      [
+        "expo-contacts",
+        {
+          "contactsPermission": "Allow PulseFit to match your contacts using one-way SHA-256 email hashes to find friends."
+        }
+      ],
       [
         "expo-image-picker",
         {

@@ -14,7 +14,9 @@ import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { OnboardingStackParamList } from '../../types/navigation.types';
 import { colors, spacing } from '../../theme';
 import { userService } from '../../services/user.service';
+import { notificationService } from '../../services/notification.service';
 import { useAuth } from '../../context/AuthContext';
+import { useAppPreferences } from '../../context/PreferencesContext';
 
 type Props = NativeStackScreenProps<OnboardingStackParamList, 'Schedule'>;
 
@@ -45,6 +47,7 @@ const QUICK_TIMES = [
 
 export const ScheduleScreen: React.FC<Props> = ({ navigation }) => {
   const { updateUser } = useAuth();
+  const { themeColors } = useAppPreferences();
   const [selectedDays, setSelectedDays] = useState<string[]>(['Mon', 'Wed', 'Fri']);
   const [preferredTime, setPreferredTime] = useState('07:00 AM');
   const [remindersEnabled, setRemindersEnabled] = useState(true);
@@ -97,6 +100,9 @@ export const ScheduleScreen: React.FC<Props> = ({ navigation }) => {
         if (res.data) updateUser(res.data);
       })
       .catch(() => {});
+    notificationService
+      .scheduleWorkoutReminders(selectedDays, preferredTime, remindersEnabled)
+      .catch(() => {});
     navigation.navigate('AboutYou');
   };
 
@@ -111,13 +117,16 @@ export const ScheduleScreen: React.FC<Props> = ({ navigation }) => {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={[styles.container, { backgroundColor: themeColors.background }]}>
       <View style={styles.header}>
-        <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
-          <Text style={styles.backButtonText}>←</Text>
+        <TouchableOpacity
+          style={[styles.backButton, { backgroundColor: themeColors.surfaceSecondary }]}
+          onPress={() => navigation.goBack()}
+        >
+          <Text style={[styles.backButtonText, { color: themeColors.textPrimary }]}>←</Text>
         </TouchableOpacity>
         {/* Progress: Step 3 of 5 */}
-        <View style={styles.progressBarContainer}>
+        <View style={[styles.progressBarContainer, { backgroundColor: themeColors.surfaceSecondary }]}>
           <View style={[styles.progressBar, { width: '60%' }]} />
         </View>
         <View style={{ width: 40 }} />
@@ -125,24 +134,46 @@ export const ScheduleScreen: React.FC<Props> = ({ navigation }) => {
 
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         <View style={styles.titleBlock}>
-          <Text style={styles.title}>Set your{'\n'}weekly workout</Text>
-          <Text style={styles.subtitle}>Choose the days you want to workout</Text>
+          <Text style={[styles.title, { color: themeColors.textPrimary }]}>
+            Set your{'\n'}weekly workout
+          </Text>
+          <Text style={[styles.subtitle, { color: themeColors.textSecondary }]}>
+            Choose the days you want to workout
+          </Text>
         </View>
 
         {/* Days of the Week Selection Card (Figma style) */}
-        <View style={styles.daysCard}>
-          <Text style={styles.sectionLabel}>Days of Week</Text>
+        <View
+          style={[
+            styles.daysCard,
+            { backgroundColor: themeColors.surface, borderColor: themeColors.border },
+          ]}
+        >
+          <Text style={[styles.sectionLabel, { color: themeColors.textPrimary }]}>Days of Week</Text>
           <View style={styles.daysRow}>
             {DAYS.map((day) => {
               const isSelected = selectedDays.includes(day.key);
               return (
                 <TouchableOpacity
                   key={day.key}
-                  style={[styles.dayChip, isSelected && styles.dayChipSelected]}
+                  style={[
+                    styles.dayChip,
+                    { backgroundColor: themeColors.surfaceSecondary, borderColor: themeColors.border },
+                    isSelected && {
+                      backgroundColor: themeColors.primary,
+                      borderColor: themeColors.primary,
+                    },
+                  ]}
                   onPress={() => toggleDay(day.key)}
                   activeOpacity={0.8}
                 >
-                  <Text style={[styles.dayText, isSelected && styles.dayTextSelected]}>
+                  <Text
+                    style={[
+                      styles.dayText,
+                      { color: themeColors.textPrimary },
+                      isSelected && styles.dayTextSelected,
+                    ]}
+                  >
                     {day.label}
                   </Text>
                   {isSelected && <Text style={styles.dayDot}>•</Text>}
@@ -153,13 +184,22 @@ export const ScheduleScreen: React.FC<Props> = ({ navigation }) => {
         </View>
 
         {/* Preferred Time Card */}
-        <View style={styles.timeCard}>
+        <View
+          style={[
+            styles.timeCard,
+            { backgroundColor: themeColors.surface, borderColor: themeColors.border },
+          ]}
+        >
           <View>
-            <Text style={styles.cardHeaderTitle}>Preferred Time</Text>
-            <Text style={styles.cardHeaderSubtitle}>We’ll schedule workouts at this time</Text>
+            <Text style={[styles.cardHeaderTitle, { color: themeColors.textPrimary }]}>
+              Preferred Time
+            </Text>
+            <Text style={[styles.cardHeaderSubtitle, { color: themeColors.textSecondary }]}>
+              We’ll schedule workouts at this time
+            </Text>
           </View>
           <TouchableOpacity
-            style={styles.timePill}
+            style={[styles.timePill, { backgroundColor: themeColors.primarySoft }]}
             activeOpacity={0.8}
             onPress={openTimeModal}
           >
@@ -168,17 +208,24 @@ export const ScheduleScreen: React.FC<Props> = ({ navigation }) => {
         </View>
 
         {/* Reminders Toggle Card (Figma #2170:1260) */}
-        <View style={styles.toggleCard}>
+        <View
+          style={[
+            styles.toggleCard,
+            { backgroundColor: themeColors.surface, borderColor: themeColors.border },
+          ]}
+        >
           <View style={{ flex: 1, paddingRight: 12 }}>
-            <Text style={styles.cardHeaderTitle}>Reminders</Text>
-            <Text style={styles.cardHeaderSubtitle}>
+            <Text style={[styles.cardHeaderTitle, { color: themeColors.textPrimary }]}>
+              Reminders
+            </Text>
+            <Text style={[styles.cardHeaderSubtitle, { color: themeColors.textSecondary }]}>
               We’ll remind you before your workout starts
             </Text>
           </View>
           <Switch
             value={remindersEnabled}
             onValueChange={setRemindersEnabled}
-            trackColor={{ false: colors.border, true: colors.primary }}
+            trackColor={{ false: themeColors.border, true: themeColors.primary }}
             thumbColor={colors.white}
           />
         </View>
@@ -198,7 +245,7 @@ export const ScheduleScreen: React.FC<Props> = ({ navigation }) => {
           onPress={handleSkip}
           style={styles.skipButton}
         >
-          <Text style={styles.skipText}>Skip for now</Text>
+          <Text style={[styles.skipText, { color: themeColors.textSecondary }]}>Skip for now</Text>
         </TouchableOpacity>
       </View>
 
@@ -210,19 +257,26 @@ export const ScheduleScreen: React.FC<Props> = ({ navigation }) => {
         onRequestClose={() => setShowTimeModal(false)}
       >
         <Pressable
-          style={styles.modalOverlay}
+          style={[styles.modalOverlay, { backgroundColor: themeColors.overlay }]}
           onPress={() => setShowTimeModal(false)}
         >
-          <Pressable style={styles.modalContent} onPress={(e) => e.stopPropagation()}>
+          <Pressable
+            style={[styles.modalContent, { backgroundColor: themeColors.surface }]}
+            onPress={(e) => e.stopPropagation()}
+          >
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Select Preferred Time</Text>
+              <Text style={[styles.modalTitle, { color: themeColors.textPrimary }]}>
+                Select Preferred Time
+              </Text>
               <TouchableOpacity onPress={() => setShowTimeModal(false)}>
-                <Text style={styles.modalCloseText}>✕</Text>
+                <Text style={[styles.modalCloseText, { color: themeColors.textPrimary }]}>✕</Text>
               </TouchableOpacity>
             </View>
 
             {/* Quick Presets */}
-            <Text style={styles.modalSubtitle}>Popular Workout Times</Text>
+            <Text style={[styles.modalSubtitle, { color: themeColors.textSecondary }]}>
+              Popular Workout Times
+            </Text>
             <View style={styles.quickTimesGrid}>
               {QUICK_TIMES.map((time) => {
                 const isSelected =
@@ -232,13 +286,21 @@ export const ScheduleScreen: React.FC<Props> = ({ navigation }) => {
                     key={time}
                     style={[
                       styles.quickTimeChip,
-                      isSelected && styles.quickTimeChipSelected,
+                      {
+                        backgroundColor: themeColors.surfaceSecondary,
+                        borderColor: themeColors.border,
+                      },
+                      isSelected && {
+                        backgroundColor: themeColors.primarySoft,
+                        borderColor: themeColors.primary,
+                      },
                     ]}
                     onPress={() => handleQuickSelect(time)}
                   >
                     <Text
                       style={[
                         styles.quickTimeText,
+                        { color: themeColors.textPrimary },
                         isSelected && styles.quickTimeTextSelected,
                       ]}
                     >
@@ -250,11 +312,13 @@ export const ScheduleScreen: React.FC<Props> = ({ navigation }) => {
             </View>
 
             {/* Custom Time Selectors */}
-            <Text style={[styles.modalSubtitle, { marginTop: 16 }]}>Or Customize</Text>
+            <Text style={[styles.modalSubtitle, { color: themeColors.textSecondary, marginTop: 16 }]}>
+              Or Customize
+            </Text>
             <View style={styles.pickerRow}>
               {/* Hour Scroll / Pills */}
               <View style={styles.pickerColumn}>
-                <Text style={styles.pickerColLabel}>Hour</Text>
+                <Text style={[styles.pickerColLabel, { color: themeColors.textMuted }]}>Hour</Text>
                 <ScrollView
                   horizontal
                   showsHorizontalScrollIndicator={false}
@@ -265,13 +329,21 @@ export const ScheduleScreen: React.FC<Props> = ({ navigation }) => {
                       key={hr}
                       style={[
                         styles.timeUnitChip,
-                        selectedHour === hr && styles.timeUnitChipSelected,
+                        {
+                          backgroundColor: themeColors.surfaceSecondary,
+                          borderColor: themeColors.border,
+                        },
+                        selectedHour === hr && {
+                          backgroundColor: themeColors.primary,
+                          borderColor: themeColors.primary,
+                        },
                       ]}
                       onPress={() => setSelectedHour(hr)}
                     >
                       <Text
                         style={[
                           styles.timeUnitText,
+                          { color: themeColors.textPrimary },
                           selectedHour === hr && styles.timeUnitTextSelected,
                         ]}
                       >
@@ -286,21 +358,29 @@ export const ScheduleScreen: React.FC<Props> = ({ navigation }) => {
             <View style={[styles.pickerRow, { marginTop: 12, flexDirection: 'row', gap: 12 }]}>
               {/* Minute */}
               <View style={{ flex: 1 }}>
-                <Text style={styles.pickerColLabel}>Minute</Text>
+                <Text style={[styles.pickerColLabel, { color: themeColors.textMuted }]}>Minute</Text>
                 <View style={{ flexDirection: 'row', gap: 6 }}>
                   {MINUTES.map((mn) => (
                     <TouchableOpacity
                       key={mn}
                       style={[
                         styles.timeUnitChip,
-                        { flex: 1 },
-                        selectedMinute === mn && styles.timeUnitChipSelected,
+                        {
+                          flex: 1,
+                          backgroundColor: themeColors.surfaceSecondary,
+                          borderColor: themeColors.border,
+                        },
+                        selectedMinute === mn && {
+                          backgroundColor: themeColors.primary,
+                          borderColor: themeColors.primary,
+                        },
                       ]}
                       onPress={() => setSelectedMinute(mn)}
                     >
                       <Text
                         style={[
                           styles.timeUnitText,
+                          { color: themeColors.textPrimary },
                           selectedMinute === mn && styles.timeUnitTextSelected,
                         ]}
                       >
@@ -313,21 +393,29 @@ export const ScheduleScreen: React.FC<Props> = ({ navigation }) => {
 
               {/* AM / PM */}
               <View style={{ width: 110 }}>
-                <Text style={styles.pickerColLabel}>Period</Text>
+                <Text style={[styles.pickerColLabel, { color: themeColors.textMuted }]}>Period</Text>
                 <View style={{ flexDirection: 'row', gap: 6 }}>
                   {(['AM', 'PM'] as const).map((period) => (
                     <TouchableOpacity
                       key={period}
                       style={[
                         styles.timeUnitChip,
-                        { flex: 1 },
-                        selectedPeriod === period && styles.timeUnitChipSelected,
+                        {
+                          flex: 1,
+                          backgroundColor: themeColors.surfaceSecondary,
+                          borderColor: themeColors.border,
+                        },
+                        selectedPeriod === period && {
+                          backgroundColor: themeColors.primary,
+                          borderColor: themeColors.primary,
+                        },
                       ]}
                       onPress={() => setSelectedPeriod(period)}
                     >
                       <Text
                         style={[
                           styles.timeUnitText,
+                          { color: themeColors.textPrimary },
                           selectedPeriod === period && styles.timeUnitTextSelected,
                         ]}
                       >
@@ -340,9 +428,13 @@ export const ScheduleScreen: React.FC<Props> = ({ navigation }) => {
             </View>
 
             {/* Selected Preview & Save */}
-            <View style={styles.modalPreviewBar}>
-              <Text style={styles.modalPreviewLabel}>Selected Time:</Text>
-              <Text style={styles.modalPreviewValue}>
+            <View
+              style={[styles.modalPreviewBar, { backgroundColor: themeColors.surfaceSecondary }]}
+            >
+              <Text style={[styles.modalPreviewLabel, { color: themeColors.textSecondary }]}>
+                Selected Time:
+              </Text>
+              <Text style={[styles.modalPreviewValue, { color: themeColors.primary }]}>
                 {selectedHour}:{selectedMinute} {selectedPeriod}
               </Text>
             </View>

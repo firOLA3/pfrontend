@@ -190,7 +190,9 @@ export const MenuScreen: React.FC<Props> = ({ navigation }) => {
           >
             <View style={styles.menuItemLeft}>
               <PlanIcon size={22} color={themeColors.textHeading} />
-              <Text style={[styles.menuItemText, { color: themeColors.textHeading }]}>My plan</Text>
+              <Text style={[styles.menuItemText, { color: themeColors.textHeading }]}>
+                {t('myPlanTitle')}
+              </Text>
             </View>
           </TouchableOpacity>
 
@@ -201,7 +203,9 @@ export const MenuScreen: React.FC<Props> = ({ navigation }) => {
           >
             <View style={styles.menuItemLeft}>
               <BookmarkIcon size={22} color={themeColors.textHeading} />
-              <Text style={[styles.menuItemText, { color: themeColors.textHeading }]}>Saved workouts</Text>
+              <Text style={[styles.menuItemText, { color: themeColors.textHeading }]}>
+                {t('savedWorkoutsTitle')}
+              </Text>
             </View>
           </TouchableOpacity>
 
@@ -212,7 +216,9 @@ export const MenuScreen: React.FC<Props> = ({ navigation }) => {
           >
             <View style={styles.menuItemLeft}>
               <TrophyMenuIcon size={22} color={themeColors.textHeading} />
-              <Text style={[styles.menuItemText, { color: themeColors.textHeading }]}>Achievements</Text>
+              <Text style={[styles.menuItemText, { color: themeColors.textHeading }]}>
+                {t('achievementsTitle')}
+              </Text>
             </View>
             <Text style={[styles.badgeCountText, { color: themeColors.textMuted }]}>
               {unlockedBadgesCount > 0 ? `${unlockedBadgesCount} / 12 badges` : '12 badges'}
@@ -226,7 +232,9 @@ export const MenuScreen: React.FC<Props> = ({ navigation }) => {
           >
             <View style={styles.menuItemLeft}>
               <FlagChallengeIcon size={22} color={themeColors.textHeading} />
-              <Text style={[styles.menuItemText, { color: themeColors.textHeading }]}>Challenges</Text>
+              <Text style={[styles.menuItemText, { color: themeColors.textHeading }]}>
+                {t('challengesTitle')}
+              </Text>
             </View>
           </TouchableOpacity>
 
@@ -237,7 +245,9 @@ export const MenuScreen: React.FC<Props> = ({ navigation }) => {
           >
             <View style={styles.menuItemLeft}>
               <DevicesIcon size={22} color={themeColors.textHeading} />
-              <Text style={[styles.menuItemText, { color: themeColors.textHeading }]}>Connected devices</Text>
+              <Text style={[styles.menuItemText, { color: themeColors.textHeading }]}>
+                {t('connectedDevicesTitle')}
+              </Text>
             </View>
           </TouchableOpacity>
 
@@ -248,7 +258,9 @@ export const MenuScreen: React.FC<Props> = ({ navigation }) => {
           >
             <View style={styles.menuItemLeft}>
               <InviteFriendsIcon size={22} color={themeColors.textHeading} />
-              <Text style={[styles.menuItemText, { color: themeColors.textHeading }]}>Invite friends</Text>
+              <Text style={[styles.menuItemText, { color: themeColors.textHeading }]}>
+                {t('findFriendsTitle')}
+              </Text>
             </View>
           </TouchableOpacity>
         </View>
@@ -267,8 +279,8 @@ export const MenuScreen: React.FC<Props> = ({ navigation }) => {
               <CrownIcon size={22} color="#FE2E31" />
               <Text style={[styles.menuItemText, { color: themeColors.textHeading }]}>
                 {user?.subscription?.tier === 'premium' && user?.subscription?.status !== 'expired'
-                  ? 'Subscription'
-                  : 'Upgrade to Premium'}
+                  ? t('subscriptionTitle')
+                  : t('premiumTitle')}
               </Text>
             </View>
             <Text style={[styles.badgeCountText, { color: '#FE2E31', fontWeight: '600' }]}>
@@ -287,7 +299,9 @@ export const MenuScreen: React.FC<Props> = ({ navigation }) => {
           >
             <View style={styles.menuItemLeft}>
               <InfoCircleIcon size={22} color={themeColors.textHeading} />
-              <Text style={[styles.menuItemText, { color: themeColors.textHeading }]}>About</Text>
+              <Text style={[styles.menuItemText, { color: themeColors.textHeading }]}>
+                {t('aboutTitle')}
+              </Text>
             </View>
           </TouchableOpacity>
 
@@ -312,7 +326,7 @@ export const MenuScreen: React.FC<Props> = ({ navigation }) => {
             <View style={styles.menuItemLeft}>
               <HelpCircleIcon size={22} color={themeColors.textHeading} />
               <Text style={[styles.menuItemText, { color: themeColors.textHeading }]}>
-                Help and support
+                {t('helpSupportTitle')}
               </Text>
             </View>
           </TouchableOpacity>
@@ -324,7 +338,7 @@ export const MenuScreen: React.FC<Props> = ({ navigation }) => {
           >
             <View style={styles.menuItemLeft}>
               <LogoutIcon size={22} color="#FE2E31" />
-              <Text style={[styles.menuItemText, { color: '#FE2E31' }]}>Log out</Text>
+              <Text style={[styles.menuItemText, { color: '#FE2E31' }]}>{t('logOut')}</Text>
             </View>
           </TouchableOpacity>
         </View>

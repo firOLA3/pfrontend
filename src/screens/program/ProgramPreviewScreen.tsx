@@ -13,6 +13,7 @@ import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../../types/navigation.types';
 import { workoutService } from '../../services/workout.service';
 import { IProgram, IProgramWeek } from '../../types/workout.types';
+import { useAppPreferences } from '../../context/PreferencesContext';
 import { colors } from '../../theme';
 import { BackArrowIcon, ArrowRightIcon } from '../../components/icons';
 
@@ -20,6 +21,7 @@ type Props = NativeStackScreenProps<RootStackParamList, 'ProgramPreview'>;
 
 export const ProgramPreviewScreen: React.FC<Props> = ({ route, navigation }) => {
   const { programSlug, programTitle } = route.params;
+  const { themeColors } = useAppPreferences();
 
   const [program, setProgram] = useState<IProgram | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
@@ -94,9 +96,12 @@ export const ProgramPreviewScreen: React.FC<Props> = ({ route, navigation }) => 
   };
 
   return (
-    <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
+    <SafeAreaView
+      style={[styles.container, { backgroundColor: themeColors.background }]}
+      edges={['top', 'bottom']}
+    >
       {/* Header (Figma #2341:580) */}
-      <View style={styles.header}>
+      <View style={[styles.header, { borderBottomColor: themeColors.border }]}>
         <TouchableOpacity
           style={styles.backButton}
           onPress={() => {
@@ -109,16 +114,18 @@ export const ProgramPreviewScreen: React.FC<Props> = ({ route, navigation }) => 
           hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
           activeOpacity={0.7}
         >
-          <BackArrowIcon size={24} color="#111111" />
+          <BackArrowIcon size={24} color={themeColors.textHeading} />
         </TouchableOpacity>
 
-        <Text style={styles.headerTitle}>Program preview</Text>
+        <Text style={[styles.headerTitle, { color: themeColors.textHeading }]}>
+          Program preview
+        </Text>
         <View style={{ width: 38 }} />
       </View>
 
       {loading ? (
         <View style={styles.loaderCenter}>
-          <ActivityIndicator size="large" color={colors.primary} />
+          <ActivityIndicator size="large" color={themeColors.primary} />
         </View>
       ) : (
         <ScrollView
@@ -127,35 +134,52 @@ export const ProgramPreviewScreen: React.FC<Props> = ({ route, navigation }) => 
           showsVerticalScrollIndicator={false}
         >
           {/* Title (Figma #2341:623) */}
-          <Text style={styles.programTitle}>
+          <Text style={[styles.programTitle, { color: themeColors.textHeading }]}>
             {program?.title || programTitle || 'Goblet Squat Basics'}
           </Text>
 
           {/* Metric Pills Row (Figma #2360:2447) */}
           <View style={styles.pillsRow}>
-            <View style={styles.pill}>
-              <Text style={styles.pillText}>{program?.durationWeeks || 4} weeks</Text>
+            <View
+              style={[
+                styles.pill,
+                { backgroundColor: themeColors.surfaceSecondary, borderColor: themeColors.border },
+              ]}
+            >
+              <Text style={[styles.pillText, { color: themeColors.textHeading }]}>
+                {program?.durationWeeks || 4} weeks
+              </Text>
             </View>
-            <View style={styles.pill}>
-              <Text style={styles.pillText}>
+            <View
+              style={[
+                styles.pill,
+                { backgroundColor: themeColors.surfaceSecondary, borderColor: themeColors.border },
+              ]}
+            >
+              <Text style={[styles.pillText, { color: themeColors.textHeading }]}>
                 {program?.sessionsPerWeek || 4} workouts a week
               </Text>
             </View>
-            <View style={styles.pill}>
-              <Text style={styles.pillText}>
+            <View
+              style={[
+                styles.pill,
+                { backgroundColor: themeColors.surfaceSecondary, borderColor: themeColors.border },
+              ]}
+            >
+              <Text style={[styles.pillText, { color: themeColors.textHeading }]}>
                 {capitalize(program?.level || 'Beginner')}
               </Text>
             </View>
           </View>
 
           {/* Description (Figma #2341:639) */}
-          <Text style={styles.description}>
+          <Text style={[styles.description, { color: themeColors.textSecondary }]}>
             {program?.description ||
               'Build a strong, stable foundation with short sessions that get a little harder each week. You only need a mat and light weights.'}
           </Text>
 
           {/* Weeks Curriculum Section (Figma #2341:642) */}
-          <Text style={styles.sectionTitle}>
+          <Text style={[styles.sectionTitle, { color: themeColors.textHeading }]}>
             Your {program?.weeks?.length || 4} weeks
           </Text>
 
@@ -165,24 +189,29 @@ export const ProgramPreviewScreen: React.FC<Props> = ({ route, navigation }) => 
               return (
                 <TouchableOpacity
                   key={week.weekNumber}
-                  style={styles.weekCard}
+                  style={[
+                    styles.weekCard,
+                    { backgroundColor: themeColors.surface, borderColor: themeColors.border },
+                  ]}
                   activeOpacity={0.8}
                   onPress={() => handleSelectWeekWorkout(week)}
                 >
-                  <View style={styles.weekNumberBadge}>
+                  <View
+                    style={[styles.weekNumberBadge, { backgroundColor: themeColors.primarySoft }]}
+                  >
                     <Text style={styles.weekNumberText}>{week.weekNumber}</Text>
                   </View>
 
                   <View style={styles.weekInfo}>
-                    <Text style={styles.weekTitle}>
+                    <Text style={[styles.weekTitle, { color: themeColors.textHeading }]}>
                       Week {week.weekNumber} · {week.title}
                     </Text>
-                    <Text style={styles.weekSubtitle}>
+                    <Text style={[styles.weekSubtitle, { color: themeColors.textSecondary }]}>
                       {activeCount} workouts · 20 min each
                     </Text>
                   </View>
 
-                  <ArrowRightIcon size={16} color="#999999" />
+                  <ArrowRightIcon size={16} color={themeColors.textMuted} />
                 </TouchableOpacity>
               );
             })}
@@ -191,7 +220,12 @@ export const ProgramPreviewScreen: React.FC<Props> = ({ route, navigation }) => 
       )}
 
       {/* Sticky Bottom Action (Figma #2341:718 - 720) */}
-      <View style={styles.bottomBar}>
+      <View
+        style={[
+          styles.bottomBar,
+          { backgroundColor: themeColors.background, borderTopColor: themeColors.border },
+        ]}
+      >
         <TouchableOpacity
           style={styles.startButton}
           activeOpacity={0.88}
@@ -200,7 +234,7 @@ export const ProgramPreviewScreen: React.FC<Props> = ({ route, navigation }) => 
         >
           <Text style={styles.startButtonText}>Start program</Text>
         </TouchableOpacity>
-        <Text style={styles.bottomNote}>
+        <Text style={[styles.bottomNote, { color: themeColors.textMuted }]}>
           Workouts are added to your weekly schedule.
         </Text>
       </View>

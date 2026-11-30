@@ -26,7 +26,7 @@ type Props = NativeStackScreenProps<RootStackParamList, 'ChallengeDetail'>;
 export const ChallengeDetailScreen: React.FC<Props> = ({ navigation, route }) => {
   const { slug } = route.params;
   const { user } = useAuth();
-  const { themeColors } = useAppPreferences();
+  const { themeColors, t } = useAppPreferences();
 
   const [challenge, setChallenge] = useState<ChallengeDetail | null>(null);
   const [loading, setLoading] = useState(true);
@@ -149,7 +149,7 @@ export const ChallengeDetailScreen: React.FC<Props> = ({ navigation, route }) =>
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: themeColors.background }]}>
-      <ScreenHeader title="Challenge" />
+      <ScreenHeader title={t('challengesTitle')} />
 
       {loading || !challenge ? (
         <View style={styles.loaderBox}>

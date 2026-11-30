@@ -15,6 +15,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { AuthStackParamList } from '../../types/navigation.types';
 import { useAuth } from '../../context/AuthContext';
+import { useAppPreferences } from '../../context/PreferencesContext';
 import { SocialAuthButtons } from '../../components/auth/SocialAuthButtons';
 import { colors, typography, spacing } from '../../theme';
 
@@ -22,6 +23,7 @@ type Props = NativeStackScreenProps<AuthStackParamList, 'SignIn'>;
 
 export const SignInScreen: React.FC<Props> = ({ navigation }) => {
   const { signin } = useAuth();
+  const { themeColors } = useAppPreferences();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -56,7 +58,7 @@ export const SignInScreen: React.FC<Props> = ({ navigation }) => {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={[styles.container, { backgroundColor: themeColors.background }]}>
       <KeyboardAvoidingView
         style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -67,15 +69,15 @@ export const SignInScreen: React.FC<Props> = ({ navigation }) => {
         >
           {/* Header */}
           <TouchableOpacity
-            style={styles.backButton}
+            style={[styles.backButton, { backgroundColor: themeColors.surfaceSecondary }]}
             onPress={() => navigation.goBack()}
           >
-            <Text style={styles.backButtonText}>←</Text>
+            <Text style={[styles.backButtonText, { color: themeColors.textPrimary }]}>←</Text>
           </TouchableOpacity>
 
           <View style={styles.headerBlock}>
-            <Text style={styles.title}>Welcome back</Text>
-            <Text style={styles.subtitle}>
+            <Text style={[styles.title, { color: themeColors.textPrimary }]}>Welcome back</Text>
+            <Text style={[styles.subtitle, { color: themeColors.textSecondary }]}>
               Sign in to pick up your plan where you left off.
             </Text>
           </View>
@@ -83,11 +85,18 @@ export const SignInScreen: React.FC<Props> = ({ navigation }) => {
           {/* Form */}
           <View style={styles.form}>
             <View style={styles.inputGroup}>
-              <Text style={styles.inputLabel}>Email</Text>
+              <Text style={[styles.inputLabel, { color: themeColors.textPrimary }]}>Email</Text>
               <TextInput
-                style={styles.input}
-                placeholder="alex@example.com"
-                placeholderTextColor={colors.textMuted}
+                style={[
+                  styles.input,
+                  {
+                    backgroundColor: themeColors.surface,
+                    borderColor: themeColors.border,
+                    color: themeColors.textPrimary,
+                  },
+                ]}
+                placeholder="you@example.com"
+                placeholderTextColor={themeColors.textMuted}
                 value={email}
                 onChangeText={setEmail}
                 keyboardType="email-address"
@@ -98,7 +107,7 @@ export const SignInScreen: React.FC<Props> = ({ navigation }) => {
 
             <View style={styles.inputGroup}>
               <View style={styles.passwordHeader}>
-                <Text style={styles.inputLabel}>Password</Text>
+                <Text style={[styles.inputLabel, { color: themeColors.textPrimary }]}>Password</Text>
                 <TouchableOpacity
                   onPress={() => navigation.navigate('ForgotPassword')}
                 >
@@ -106,9 +115,16 @@ export const SignInScreen: React.FC<Props> = ({ navigation }) => {
                 </TouchableOpacity>
               </View>
               <TextInput
-                style={styles.input}
+                style={[
+                  styles.input,
+                  {
+                    backgroundColor: themeColors.surface,
+                    borderColor: themeColors.border,
+                    color: themeColors.textPrimary,
+                  },
+                ]}
                 placeholder="••••••••"
-                placeholderTextColor={colors.textMuted}
+                placeholderTextColor={themeColors.textMuted}
                 value={password}
                 onChangeText={setPassword}
                 secureTextEntry
@@ -133,7 +149,9 @@ export const SignInScreen: React.FC<Props> = ({ navigation }) => {
 
           {/* Footer */}
           <View style={styles.footer}>
-            <Text style={styles.footerText}>Don’t have an account? </Text>
+            <Text style={[styles.footerText, { color: themeColors.textSecondary }]}>
+              Don’t have an account?{' '}
+            </Text>
             <TouchableOpacity onPress={() => navigation.navigate('SignUp')}>
               <Text style={styles.footerLink}>Sign Up</Text>
             </TouchableOpacity>

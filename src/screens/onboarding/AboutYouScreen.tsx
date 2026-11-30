@@ -15,6 +15,7 @@ import { OnboardingStackParamList } from '../../types/navigation.types';
 import { colors, spacing } from '../../theme';
 import { userService } from '../../services/user.service';
 import { useAuth } from '../../context/AuthContext';
+import { useAppPreferences } from '../../context/PreferencesContext';
 
 type Props = NativeStackScreenProps<OnboardingStackParamList, 'AboutYou'>;
 
@@ -22,6 +23,7 @@ type Gender = 'male' | 'female' | 'other';
 
 export const AboutYouScreen: React.FC<Props> = ({ navigation }) => {
   const { updateUser } = useAuth();
+  const { themeColors } = useAppPreferences();
   const [gender, setGender] = useState<Gender>('female');
   const [age, setAge] = useState('26');
   const [heightCm, setHeightCm] = useState('168');
@@ -57,17 +59,20 @@ export const AboutYouScreen: React.FC<Props> = ({ navigation }) => {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={[styles.container, { backgroundColor: themeColors.background }]}>
       <KeyboardAvoidingView
         style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <View style={styles.header}>
-          <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
-            <Text style={styles.backButtonText}>←</Text>
+          <TouchableOpacity
+            style={[styles.backButton, { backgroundColor: themeColors.surfaceSecondary }]}
+            onPress={() => navigation.goBack()}
+          >
+            <Text style={[styles.backButtonText, { color: themeColors.textPrimary }]}>←</Text>
           </TouchableOpacity>
           {/* Progress: Step 4 of 5 */}
-          <View style={styles.progressBarContainer}>
+          <View style={[styles.progressBarContainer, { backgroundColor: themeColors.surfaceSecondary }]}>
             <View style={[styles.progressBar, { width: '80%' }]} />
           </View>
           <View style={{ width: 40 }} />
@@ -75,26 +80,39 @@ export const AboutYouScreen: React.FC<Props> = ({ navigation }) => {
 
         <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
           <View style={styles.titleBlock}>
-            <Text style={styles.title}>About you</Text>
-            <Text style={styles.subtitle}>
+            <Text style={[styles.title, { color: themeColors.textPrimary }]}>About you</Text>
+            <Text style={[styles.subtitle, { color: themeColors.textSecondary }]}>
               We use this to estimate calories and set realistic targets. You can change it any time.
             </Text>
           </View>
 
           {/* Gender Selector */}
           <View style={styles.inputGroup}>
-            <Text style={styles.inputLabel}>Gender</Text>
+            <Text style={[styles.inputLabel, { color: themeColors.textPrimary }]}>Gender</Text>
             <View style={styles.genderRow}>
               {(['female', 'male', 'other'] as Gender[]).map((g) => {
                 const isSelected = gender === g;
                 return (
                   <TouchableOpacity
                     key={g}
-                    style={[styles.genderBtn, isSelected && styles.genderBtnSelected]}
+                    style={[
+                      styles.genderBtn,
+                      { backgroundColor: themeColors.surface, borderColor: themeColors.border },
+                      isSelected && {
+                        borderColor: themeColors.primary,
+                        backgroundColor: themeColors.primarySoft,
+                      },
+                    ]}
                     onPress={() => setGender(g)}
                     activeOpacity={0.8}
                   >
-                    <Text style={[styles.genderText, isSelected && styles.genderTextSelected]}>
+                    <Text
+                      style={[
+                        styles.genderText,
+                        { color: themeColors.textSecondary },
+                        isSelected && { color: themeColors.primary },
+                      ]}
+                    >
                       {g.charAt(0).toUpperCase() + g.slice(1)}
                     </Text>
                   </TouchableOpacity>
@@ -106,11 +124,18 @@ export const AboutYouScreen: React.FC<Props> = ({ navigation }) => {
           {/* Age & Height */}
           <View style={styles.twoColumnRow}>
             <View style={[styles.inputGroup, { flex: 1 }]}>
-              <Text style={styles.inputLabel}>Age</Text>
+              <Text style={[styles.inputLabel, { color: themeColors.textPrimary }]}>Age</Text>
               <TextInput
-                style={styles.input}
+                style={[
+                  styles.input,
+                  {
+                    backgroundColor: themeColors.surface,
+                    borderColor: themeColors.border,
+                    color: themeColors.textPrimary,
+                  },
+                ]}
                 placeholder="25"
-                placeholderTextColor={colors.textMuted}
+                placeholderTextColor={themeColors.textMuted}
                 value={age}
                 onChangeText={setAge}
                 keyboardType="number-pad"
@@ -118,11 +143,18 @@ export const AboutYouScreen: React.FC<Props> = ({ navigation }) => {
             </View>
 
             <View style={[styles.inputGroup, { flex: 1 }]}>
-              <Text style={styles.inputLabel}>Height (cm)</Text>
+              <Text style={[styles.inputLabel, { color: themeColors.textPrimary }]}>Height (cm)</Text>
               <TextInput
-                style={styles.input}
+                style={[
+                  styles.input,
+                  {
+                    backgroundColor: themeColors.surface,
+                    borderColor: themeColors.border,
+                    color: themeColors.textPrimary,
+                  },
+                ]}
                 placeholder="170"
-                placeholderTextColor={colors.textMuted}
+                placeholderTextColor={themeColors.textMuted}
                 value={heightCm}
                 onChangeText={setHeightCm}
                 keyboardType="number-pad"
@@ -133,11 +165,18 @@ export const AboutYouScreen: React.FC<Props> = ({ navigation }) => {
           {/* Current & Target Weight */}
           <View style={styles.twoColumnRow}>
             <View style={[styles.inputGroup, { flex: 1 }]}>
-              <Text style={styles.inputLabel}>Current (kg)</Text>
+              <Text style={[styles.inputLabel, { color: themeColors.textPrimary }]}>Current (kg)</Text>
               <TextInput
-                style={styles.input}
+                style={[
+                  styles.input,
+                  {
+                    backgroundColor: themeColors.surface,
+                    borderColor: themeColors.border,
+                    color: themeColors.textPrimary,
+                  },
+                ]}
                 placeholder="70"
-                placeholderTextColor={colors.textMuted}
+                placeholderTextColor={themeColors.textMuted}
                 value={weightKg}
                 onChangeText={setWeightKg}
                 keyboardType="decimal-pad"
@@ -145,11 +184,18 @@ export const AboutYouScreen: React.FC<Props> = ({ navigation }) => {
             </View>
 
             <View style={[styles.inputGroup, { flex: 1 }]}>
-              <Text style={styles.inputLabel}>Target (kg)</Text>
+              <Text style={[styles.inputLabel, { color: themeColors.textPrimary }]}>Target (kg)</Text>
               <TextInput
-                style={styles.input}
+                style={[
+                  styles.input,
+                  {
+                    backgroundColor: themeColors.surface,
+                    borderColor: themeColors.border,
+                    color: themeColors.textPrimary,
+                  },
+                ]}
                 placeholder="65"
-                placeholderTextColor={colors.textMuted}
+                placeholderTextColor={themeColors.textMuted}
                 value={targetWeightKg}
                 onChangeText={setTargetWeightKg}
                 keyboardType="decimal-pad"
@@ -172,7 +218,7 @@ export const AboutYouScreen: React.FC<Props> = ({ navigation }) => {
             onPress={handleSkip}
             style={styles.skipButton}
           >
-            <Text style={styles.skipText}>Skip for now</Text>
+            <Text style={[styles.skipText, { color: themeColors.textSecondary }]}>Skip for now</Text>
           </TouchableOpacity>
         </View>
       </KeyboardAvoidingView>

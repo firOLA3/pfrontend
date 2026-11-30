@@ -13,10 +13,13 @@ import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../../types/navigation.types';
 import { workoutService } from '../../services/workout.service';
 import { IWorkout, IWorkoutStep } from '../../types/workout.types';
+import { useAppPreferences } from '../../context/PreferencesContext';
 import { colors, spacing } from '../../theme';
 import {
   BackArrowIcon,
   BookmarkIcon,
+  CheckIcon,
+  DownloadIcon,
   FlameIcon,
   TimeIcon,
 } from '../../components/icons';
@@ -25,35 +28,69 @@ type Props = NativeStackScreenProps<RootStackParamList, 'WorkoutPreview'>;
 
 export const WorkoutPreviewScreen: React.FC<Props> = ({ route, navigation }) => {
   const { workoutSlug, workoutTitle } = route.params;
+  const { themeColors, t } = useAppPreferences();
 
   const [workout, setWorkout] = useState<IWorkout | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [isSaved, setIsSaved] = useState<boolean>(false);
   const [saving, setSaving] = useState<boolean>(false);
+  const [isOfflineReady, setIsOfflineReady] = useState<boolean>(false);
+  const [cachingOffline, setCachingOffline] = useState<boolean>(false);
   const [showAllExercises, setShowAllExercises] = useState<boolean>(false);
 
   const fetchWorkoutDetails = useCallback(async () => {
     try {
       setLoading(true);
-      const [detailRes, savedRes] = await Promise.allSettled([
+      const [detailRes, savedRes, offlineSlugs] = await Promise.allSettled([
         workoutService.getWorkoutBySlug(workoutSlug),
         workoutService.getSavedWorkouts(),
+        workoutService.getOfflineWorkoutSlugs(),
       ]);
 
       if (detailRes.status === 'fulfilled' && detailRes.value.success && detailRes.value.data) {
         setWorkout(detailRes.value.data);
+      } else {
+        const cached = await workoutService.getCachedWorkout(workoutSlug);
+        if (cached) setWorkout(cached);
       }
 
       if (savedRes.status === 'fulfilled' && savedRes.value.success && Array.isArray(savedRes.value.data)) {
         const found = savedRes.value.data.some((w) => w.slug === workoutSlug);
         setIsSaved(found);
       }
+
+      if (offlineSlugs.status === 'fulfilled') {
+        setIsOfflineReady(offlineSlugs.value.includes(workoutSlug));
+      }
     } catch {
-      // Fallback display
+      const cached = await workoutService.getCachedWorkout(workoutSlug);
+      if (cached) {
+        setWorkout(cached);
+        setIsOfflineReady(true);
+      }
     } finally {
       setLoading(false);
     }
   }, [workoutSlug]);
+
+  const handleToggleOfflineCache = async () => {
+    if (!workout || cachingOffline) return;
+    try {
+      setCachingOffline(true);
+      if (isOfflineReady) {
+        await workoutService.removeCachedWorkout(workout.slug);
+        setIsOfflineReady(false);
+      } else {
+        await workoutService.cacheWorkoutOffline(workout);
+        setIsOfflineReady(true);
+        Alert.alert('Saved Offline', `${workout.title} is now cached for offline playback.`);
+      }
+    } catch {
+      Alert.alert('Cache Error', 'Unable to update offline cache right now.');
+    } finally {
+      setCachingOffline(false);
+    }
+  };
 
   useEffect(() => {
     fetchWorkoutDetails();
@@ -114,9 +151,12 @@ export const WorkoutPreviewScreen: React.FC<Props> = ({ route, navigation }) => 
     : (workout?.steps || []).slice(0, 5);
 
   return (
-    <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
+    <SafeAreaView
+      style={[styles.container, { backgroundColor: themeColors.background }]}
+      edges={['top', 'bottom']}
+    >
       {/* Header (Figma #2382:3407) */}
-      <View style={styles.header}>
+      <View style={[styles.header, { borderBottomColor: themeColors.border }]}>
         <TouchableOpacity
           style={styles.backButton}
           onPress={() => {
@@ -129,28 +169,47 @@ export const WorkoutPreviewScreen: React.FC<Props> = ({ route, navigation }) => 
           hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
           activeOpacity={0.7}
         >
-          <BackArrowIcon size={24} color="#111111" />
+          <BackArrowIcon size={24} color={themeColors.textHeading} />
         </TouchableOpacity>
 
-        <Text style={styles.headerTitle}>Workout preview</Text>
+        <Text style={[styles.headerTitle, { color: themeColors.textHeading }]}>
+          Workout preview
+        </Text>
 
-        <TouchableOpacity
-          style={styles.bookmarkButton}
-          onPress={toggleSave}
-          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-          activeOpacity={0.7}
-        >
-          <BookmarkIcon
-            size={22}
-            color={isSaved ? '#FE2E31' : '#111111'}
-            filled={isSaved}
-          />
-        </TouchableOpacity>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+          <TouchableOpacity
+            style={styles.bookmarkButton}
+            onPress={handleToggleOfflineCache}
+            hitSlop={{ top: 12, bottom: 12, left: 8, right: 8 }}
+            activeOpacity={0.7}
+            disabled={!workout || cachingOffline}
+          >
+            {cachingOffline ? (
+              <ActivityIndicator size="small" color="#FE2E31" />
+            ) : isOfflineReady ? (
+              <CheckIcon size={20} color="#10B981" />
+            ) : (
+              <DownloadIcon size={20} color={themeColors.textHeading} />
+            )}
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.bookmarkButton}
+            onPress={toggleSave}
+            hitSlop={{ top: 12, bottom: 12, left: 8, right: 12 }}
+            activeOpacity={0.7}
+          >
+            <BookmarkIcon
+              size={22}
+              color={isSaved ? '#FE2E31' : themeColors.textHeading}
+              filled={isSaved}
+            />
+          </TouchableOpacity>
+        </View>
       </View>
 
       {loading ? (
         <View style={styles.loaderCenter}>
-          <ActivityIndicator size="large" color={colors.primary} />
+          <ActivityIndicator size="large" color={themeColors.primary} />
         </View>
       ) : (
         <ScrollView
@@ -159,24 +218,43 @@ export const WorkoutPreviewScreen: React.FC<Props> = ({ route, navigation }) => 
           showsVerticalScrollIndicator={false}
         >
           {/* Workout Title & Heading (Figma #2341:764) */}
-          <Text style={styles.workoutTitle}>
+          <Text style={[styles.workoutTitle, { color: themeColors.textHeading }]}>
             {workout?.title || workoutTitle || 'Workout Session'}
           </Text>
 
           {/* Metric Pills Row (Figma #2341:766) */}
           <View style={styles.pillsRow}>
-            <View style={styles.pill}>
-              <TimeIcon size={14} color="#111111" style={{ marginRight: 6 }} />
-              <Text style={styles.pillText}>{workout?.durationMinutes || 20} min</Text>
+            <View
+              style={[
+                styles.pill,
+                { backgroundColor: themeColors.surfaceSecondary, borderColor: themeColors.border },
+              ]}
+            >
+              <TimeIcon size={14} color={themeColors.textHeading} style={{ marginRight: 6 }} />
+              <Text style={[styles.pillText, { color: themeColors.textHeading }]}>
+                {workout?.durationMinutes || 20} min
+              </Text>
             </View>
 
-            <View style={styles.pill}>
+            <View
+              style={[
+                styles.pill,
+                { backgroundColor: themeColors.surfaceSecondary, borderColor: themeColors.border },
+              ]}
+            >
               <FlameIcon size={14} style={{ marginRight: 6 }} />
-              <Text style={styles.pillText}>{workout?.estimatedCalories || 300} kcal</Text>
+              <Text style={[styles.pillText, { color: themeColors.textHeading }]}>
+                {workout?.estimatedCalories || 300} kcal
+              </Text>
             </View>
 
-            <View style={styles.pill}>
-              <Text style={styles.pillText}>
+            <View
+              style={[
+                styles.pill,
+                { backgroundColor: themeColors.surfaceSecondary, borderColor: themeColors.border },
+              ]}
+            >
+              <Text style={[styles.pillText, { color: themeColors.textHeading }]}>
                 {capitalize(workout?.difficulty || 'Beginner')}
               </Text>
             </View>
@@ -184,17 +262,17 @@ export const WorkoutPreviewScreen: React.FC<Props> = ({ route, navigation }) => 
 
           {/* Equipment & Targets (Figma #2341:779) */}
           <View style={styles.metaContainer}>
-            <Text style={styles.metaText}>
+            <Text style={[styles.metaText, { color: themeColors.textSecondary }]}>
               Equipment: {workout?.equipment?.join(', ') || 'mat, light dumbbells (optional)'}
             </Text>
-            <Text style={styles.metaText}>
+            <Text style={[styles.metaText, { color: themeColors.textSecondary }]}>
               Targets: {workout?.primaryMuscles?.join(', ') || 'full body'}
             </Text>
           </View>
 
           {/* Exercises Section Header (Figma #2341:782) */}
           <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>
+            <Text style={[styles.sectionTitle, { color: themeColors.textHeading }]}>
               {workout?.steps?.length || 0} exercises
             </Text>
             {(workout?.steps?.length || 0) > 5 ? (
@@ -212,21 +290,29 @@ export const WorkoutPreviewScreen: React.FC<Props> = ({ route, navigation }) => 
           {/* Exercise Rows (Figma #2341:787 - 841) */}
           <View style={styles.exerciseList}>
             {displayedSteps.map((step, index) => (
-              <View key={`${step.exerciseSlug}-${index}`} style={styles.exerciseRow}>
+              <View
+                key={`${step.exerciseSlug}-${index}`}
+                style={[
+                  styles.exerciseRow,
+                  { backgroundColor: themeColors.surface, borderColor: themeColors.border },
+                ]}
+              >
                 {/* Number Badge */}
-                <View style={styles.numberBadge}>
+                <View style={[styles.numberBadge, { backgroundColor: themeColors.primarySoft }]}>
                   <Text style={styles.numberBadgeText}>{index + 1}</Text>
                 </View>
 
                 {/* Exercise Details */}
                 <View style={styles.exerciseInfo}>
-                  <Text style={styles.exerciseName} numberOfLines={1}>
+                  <Text style={[styles.exerciseName, { color: themeColors.textHeading }]} numberOfLines={1}>
                     {step.exerciseName}
                   </Text>
                 </View>
 
                 {/* Reps / Time Metric */}
-                <Text style={styles.exerciseMetric}>{formatStepMetric(step)}</Text>
+                <Text style={[styles.exerciseMetric, { color: themeColors.textSecondary }]}>
+                  {formatStepMetric(step)}
+                </Text>
               </View>
             ))}
           </View>
@@ -234,13 +320,18 @@ export const WorkoutPreviewScreen: React.FC<Props> = ({ route, navigation }) => 
       )}
 
       {/* Sticky Bottom Action Button (Figma #2362:3173) */}
-      <View style={styles.bottomBar}>
+      <View
+        style={[
+          styles.bottomBar,
+          { backgroundColor: themeColors.background, borderTopColor: themeColors.border },
+        ]}
+      >
         <TouchableOpacity
           style={styles.startButton}
           activeOpacity={0.88}
           onPress={handleStartWorkout}
         >
-          <Text style={styles.startButtonText}>Start workout</Text>
+          <Text style={styles.startButtonText}>{t('startWorkout')}</Text>
         </TouchableOpacity>
       </View>
     </SafeAreaView>

@@ -17,6 +17,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../../types/navigation.types';
 import { useAuth } from '../../context/AuthContext';
+import { useAppPreferences } from '../../context/PreferencesContext';
 import { supportService } from '../../services/support.service';
 import { ScreenHeader } from '../../components/common/ScreenHeader';
 import { CloseIcon, PhotoLibraryIcon } from '../../components/icons';
@@ -27,6 +28,7 @@ const SUPPORT_TOPICS = ['Account', 'Workouts', 'Billing', 'Bug', 'Other'];
 
 export const ContactSupportScreen: React.FC<Props> = ({ navigation, route }) => {
   const { user } = useAuth();
+  const { themeColors, t } = useAppPreferences();
   const initialTopic = route.params?.initialTopic || 'Account';
 
   const [selectedTopic, setSelectedTopic] = useState<string>(
@@ -120,8 +122,8 @@ export const ContactSupportScreen: React.FC<Props> = ({ navigation, route }) => 
   };
 
   return (
-    <SafeAreaView style={styles.container}>
-      <ScreenHeader title="Contact support" />
+    <SafeAreaView style={[styles.container, { backgroundColor: themeColors.background }]}>
+      <ScreenHeader title={t('contactSupportTitle')} />
 
       <KeyboardAvoidingView
         style={{ flex: 1 }}
@@ -132,49 +134,77 @@ export const ContactSupportScreen: React.FC<Props> = ({ navigation, route }) => 
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >
-          <Text style={styles.introText}>
+          <Text style={[styles.introText, { color: themeColors.textMuted }]}>
             Tell us what’s going on and we’ll get back to you by email.
           </Text>
 
           {/* Topic Selector (Figma #2427:2338) */}
-          <Text style={styles.fieldLabel}>Topic</Text>
+          <Text style={[styles.fieldLabel, { color: themeColors.textHeading }]}>Topic</Text>
           <View style={styles.chipWrap}>
             {SUPPORT_TOPICS.map((topic) => {
               const active = selectedTopic === topic;
               return (
                 <TouchableOpacity
                   key={topic}
-                  style={[styles.chip, active && styles.chipActive]}
+                  style={[
+                    styles.chip,
+                    {
+                      backgroundColor: active ? themeColors.primarySoft : themeColors.surface,
+                      borderColor: active ? themeColors.primary : themeColors.border,
+                    },
+                  ]}
                   onPress={() => setSelectedTopic(topic)}
                   activeOpacity={0.8}
                 >
-                  <Text style={[styles.chipText, active && styles.chipTextActive]}>{topic}</Text>
+                  <Text
+                    style={[
+                      styles.chipText,
+                      { color: active ? themeColors.primary : themeColors.textHeading },
+                      active && styles.chipTextActive,
+                    ]}
+                  >
+                    {topic}
+                  </Text>
                 </TouchableOpacity>
               );
             })}
           </View>
 
           {/* Email */}
-          <Text style={styles.fieldLabel}>Email</Text>
+          <Text style={[styles.fieldLabel, { color: themeColors.textHeading }]}>Email</Text>
           <TextInput
-            style={styles.input}
+            style={[
+              styles.input,
+              {
+                backgroundColor: themeColors.surface,
+                borderColor: themeColors.border,
+                color: themeColors.textHeading,
+              },
+            ]}
             value={email}
             onChangeText={setEmail}
             placeholder="you@example.com"
-            placeholderTextColor="#999999"
+            placeholderTextColor={themeColors.textMuted}
             keyboardType="email-address"
             autoCapitalize="none"
             autoCorrect={false}
           />
 
           {/* Message */}
-          <Text style={styles.fieldLabel}>Message</Text>
+          <Text style={[styles.fieldLabel, { color: themeColors.textHeading }]}>Message</Text>
           <TextInput
-            style={styles.textarea}
+            style={[
+              styles.textarea,
+              {
+                backgroundColor: themeColors.surface,
+                borderColor: themeColors.border,
+                color: themeColors.textHeading,
+              },
+            ]}
             value={message}
             onChangeText={setMessage}
             placeholder="Describe the problem…"
-            placeholderTextColor="#888888"
+            placeholderTextColor={themeColors.textMuted}
             multiline
             textAlignVertical="top"
             maxLength={3000}
@@ -182,28 +212,42 @@ export const ContactSupportScreen: React.FC<Props> = ({ navigation, route }) => 
 
           {/* Optional Screenshot Picker (Figma #2427:2375) */}
           {screenshot ? (
-            <View style={styles.attachedCard}>
+            <View
+              style={[
+                styles.attachedCard,
+                { backgroundColor: themeColors.surface, borderColor: themeColors.border },
+              ]}
+            >
               <Image source={{ uri: screenshot.uri }} style={styles.thumbnail} />
               <View style={{ flex: 1 }}>
-                <Text style={styles.attachedTitle}>Screenshot attached</Text>
-                <Text style={styles.attachedSub}>Included with your message</Text>
+                <Text style={[styles.attachedTitle, { color: themeColors.textHeading }]}>
+                  Screenshot attached
+                </Text>
+                <Text style={[styles.attachedSub, { color: themeColors.textMuted }]}>
+                  Included with your message
+                </Text>
               </View>
               <TouchableOpacity
                 onPress={() => setScreenshot(null)}
                 hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
               >
-                <CloseIcon size={18} color="#5C5C5C" />
+                <CloseIcon size={18} color={themeColors.textMuted} />
               </TouchableOpacity>
             </View>
           ) : (
             <TouchableOpacity
-              style={styles.attachCard}
+              style={[
+                styles.attachCard,
+                { backgroundColor: themeColors.surface, borderColor: themeColors.border },
+              ]}
               onPress={handlePickScreenshot}
               activeOpacity={0.75}
             >
               <PhotoLibraryIcon size={20} color="#FE2E31" />
-              <Text style={styles.attachLabel}>Attach a screenshot </Text>
-              <Text style={styles.attachOptional}>(optional)</Text>
+              <Text style={[styles.attachLabel, { color: themeColors.textHeading }]}>
+                Attach a screenshot{' '}
+              </Text>
+              <Text style={[styles.attachOptional, { color: themeColors.textMuted }]}>(optional)</Text>
             </TouchableOpacity>
           )}
 
@@ -220,7 +264,9 @@ export const ContactSupportScreen: React.FC<Props> = ({ navigation, route }) => 
             )}
           </TouchableOpacity>
 
-          <Text style={styles.responseNote}>We usually reply within 24 hours.</Text>
+          <Text style={[styles.responseNote, { color: themeColors.textMuted }]}>
+            We usually reply within 24 hours.
+          </Text>
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>

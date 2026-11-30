@@ -1,6 +1,33 @@
+import { Image } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { apiRequest } from './api';
+import { apiRequest, resolveMediaUrl } from './api';
 import { IWorkout, IProgram, IPlan } from '../types/workout.types';
+
+const OFFLINE_INDEX_KEY = '@pulsefit_offline_workouts_index';
+const offlineWorkoutKey = (slug: string) => `@pulsefit_offline_workout_${slug}`;
+
+export type ProgressRange = 'week' | 'month' | 'year';
+
+export interface ProgressBucket {
+  label: string;
+  workouts: number;
+  calories: number;
+  minutes: number;
+}
+
+export interface ProgressStatsResponse {
+  success: boolean;
+  data: {
+    range: ProgressRange;
+    totals: {
+      workouts: number;
+      calories: number;
+      minutes: number;
+    };
+    deltaPercent: number;
+    buckets: ProgressBucket[];
+  };
+}
 
 export interface ISessionPayload {
   clientSessionId: string;
@@ -26,6 +53,9 @@ export interface ISessionRecord extends ISessionPayload {
 export interface WorkoutQueryParams {
   category?: string;
   difficulty?: string;
+  equipment?: string;
+  minDuration?: number;
+  maxDuration?: number;
   search?: string;
   featured?: boolean;
   page?: number;
@@ -74,6 +104,15 @@ export const workoutService = {
     }
     if (params?.difficulty && params.difficulty.toLowerCase() !== 'all') {
       queryParts.push(`difficulty=${encodeURIComponent(params.difficulty.toLowerCase())}`);
+    }
+    if (params?.equipment && params.equipment.toLowerCase() !== 'all') {
+      queryParts.push(`equipment=${encodeURIComponent(params.equipment.toLowerCase())}`);
+    }
+    if (params?.minDuration !== undefined) {
+      queryParts.push(`minDuration=${params.minDuration}`);
+    }
+    if (params?.maxDuration !== undefined) {
+      queryParts.push(`maxDuration=${params.maxDuration}`);
     }
     if (params?.search && params.search.trim()) {
       queryParts.push(`search=${encodeURIComponent(params.search.trim())}`);
@@ -199,6 +238,73 @@ export const workoutService = {
         requiresAuth: true,
       }
     );
+  },
+
+  async getSessionStats(range: ProgressRange = 'week'): Promise<ProgressStatsResponse> {
+    return apiRequest<ProgressStatsResponse>(`/workouts/sessions/stats?range=${range}`, {
+      method: 'GET',
+      requiresAuth: true,
+    });
+  },
+
+  async updateSessionNotes(
+    sessionId: string,
+    notes: string
+  ): Promise<{ success: boolean; data: ISessionRecord }> {
+    return apiRequest<{ success: boolean; data: ISessionRecord }>(
+      `/workouts/sessions/${encodeURIComponent(sessionId)}/notes`,
+      {
+        method: 'PATCH',
+        body: { notes },
+        requiresAuth: true,
+      }
+    );
+  },
+
+  async cacheWorkoutOffline(workout: IWorkout): Promise<void> {
+    await AsyncStorage.setItem(offlineWorkoutKey(workout.slug), JSON.stringify(workout));
+    const existingRaw = await AsyncStorage.getItem(OFFLINE_INDEX_KEY);
+    const existing: string[] = existingRaw ? JSON.parse(existingRaw) : [];
+    const next = Array.from(new Set([...existing, workout.slug]));
+    await AsyncStorage.setItem(OFFLINE_INDEX_KEY, JSON.stringify(next));
+
+    // Warm image cache for start/peak/poster illustrations silently
+    const urls = (workout.steps || [])
+      .flatMap((s) => [
+        s.exerciseDetails?.mediaUrl,
+        s.exerciseDetails?.startImageUrl,
+        s.exerciseDetails?.peakImageUrl,
+      ])
+      .map((u) => resolveMediaUrl(u))
+      .filter((u): u is string => Boolean(u && u.startsWith('http')));
+    await Promise.allSettled(urls.slice(0, 20).map((u) => Image.prefetch(u)));
+  },
+
+  async removeCachedWorkout(slug: string): Promise<void> {
+    await AsyncStorage.removeItem(offlineWorkoutKey(slug));
+    const existingRaw = await AsyncStorage.getItem(OFFLINE_INDEX_KEY);
+    const existing: string[] = existingRaw ? JSON.parse(existingRaw) : [];
+    const next = existing.filter((s) => s !== slug);
+    await AsyncStorage.setItem(OFFLINE_INDEX_KEY, JSON.stringify(next));
+  },
+
+  async getCachedWorkout(slug: string): Promise<IWorkout | null> {
+    try {
+      const raw = await AsyncStorage.getItem(offlineWorkoutKey(slug));
+      return raw ? (JSON.parse(raw) as IWorkout) : null;
+    } catch {
+      return null;
+    }
+  },
+
+  async getOfflineWorkoutSlugs(): Promise<string[]> {
+    try {
+      const raw = await AsyncStorage.getItem(OFFLINE_INDEX_KEY);
+      const list = raw ? JSON.parse(raw) : [];
+      return Array.isArray(list) ? list : [];
+    } catch {
+      return [];
+    }
   },
 
   async syncOfflineSessions(): Promise<number> {

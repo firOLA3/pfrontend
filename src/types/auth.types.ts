@@ -67,7 +67,11 @@ export interface User {
     trialStartedAt?: string;
     trialEndsAt?: string;
     renewsAt?: string;
-    provider?: 'apple' | 'google' | 'sandbox' | null;
+    provider?: 'apple' | 'google' | 'revenuecat' | 'sandbox' | null;
+    productId?: string;
+    entitlementId?: string;
+    store?: string;
+    lastVerifiedAt?: string;
   };
   role: 'user' | 'admin';
   createdAt: string;

@@ -21,7 +21,7 @@ import { UserAvatar } from '../../components/common/UserAvatar';
 type Props = NativeStackScreenProps<RootStackParamList, 'WeeklyLeaderboard'>;
 
 export const WeeklyLeaderboardScreen: React.FC<Props> = ({ navigation }) => {
-  const { themeColors } = useAppPreferences();
+  const { themeColors, t } = useAppPreferences();
   const [data, setData] = useState<WeeklyLeaderboardResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -44,7 +44,7 @@ export const WeeklyLeaderboardScreen: React.FC<Props> = ({ navigation }) => {
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: themeColors.background }]}>
-      <ScreenHeader title="Weekly leaderboard" />
+      <ScreenHeader title={t('leaderboardTitle')} />
 
       {loading && !refreshing ? (
         <View style={styles.loaderBox}>

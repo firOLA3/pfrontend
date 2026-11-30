@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -56,8 +56,15 @@ export const CommunityScreen: React.FC<Props> = ({ navigation, route }) => {
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [connectionNotice, setConnectionNotice] = useState<string | null>(null);
+  const hasContentRef = useRef(false);
 
   const [sheetPost, setSheetPost] = useState<CommunityPost | null>(null);
+
+  useEffect(() => {
+    hasContentRef.current =
+      posts.length > 0 || trending.length > 0 || challenges.length > 0;
+  }, [posts.length, trending.length, challenges.length]);
 
   useEffect(() => {
     if (route.params?.initialSubTab) {
@@ -68,7 +75,8 @@ export const CommunityScreen: React.FC<Props> = ({ navigation, route }) => {
   const loadData = useCallback(
     async (tabToLoad: SubTab, pageNum = 1, append = false) => {
       try {
-        if (!append && pageNum === 1) setLoading(true);
+        if (!append && pageNum === 1 && !hasContentRef.current) setLoading(true);
+        setConnectionNotice(null);
         if (tabToLoad === 'challenges') {
           const [chRes, lbRes] = await Promise.all([
             communityService.getChallenges(),
@@ -98,7 +106,9 @@ export const CommunityScreen: React.FC<Props> = ({ navigation, route }) => {
         if (lbRes?.success) setLeaderboard(lbRes.data);
       } catch (err: any) {
         if (!append) {
-          Alert.alert('Community Unavailable', err?.message || 'Could not load community feed.');
+          setConnectionNotice(
+            err?.message || 'Unable to reach PulseFit server. Pull or tap to retry.'
+          );
         }
       } finally {
         setLoading(false);
@@ -134,10 +144,10 @@ export const CommunityScreen: React.FC<Props> = ({ navigation, route }) => {
       prev.map((p) =>
         p.id === post.id
           ? {
-              ...p,
-              likedByMe: targetLiked,
-              likeCount: Math.max(0, p.likeCount + optimisticDelta),
-            }
+            ...p,
+            likedByMe: targetLiked,
+            likeCount: Math.max(0, p.likeCount + optimisticDelta),
+          }
           : p
       )
     );
@@ -173,10 +183,10 @@ export const CommunityScreen: React.FC<Props> = ({ navigation, route }) => {
           prev.map((c) =>
             c.slug === challenge.slug
               ? {
-                  ...c,
-                  joined: true,
-                  participantCount: res.data.participantCount,
-                }
+                ...c,
+                joined: true,
+                participantCount: res.data.participantCount,
+              }
               : c
           )
         );
@@ -348,9 +358,9 @@ export const CommunityScreen: React.FC<Props> = ({ navigation, route }) => {
       <View style={styles.tabsRow}>
         {(
           [
-            { key: 'for_you', label: 'For You' },
-            { key: 'following', label: 'Following' },
-            { key: 'challenges', label: 'Challenges' },
+            { key: 'for_you', label: t('forYouTab') },
+            { key: 'following', label: t('followingTab') },
+            { key: 'challenges', label: t('challengesTab') },
           ] as Array<{ key: SubTab; label: string }>
         ).map((tab) => {
           const active = activeTab === tab.key;
@@ -379,6 +389,22 @@ export const CommunityScreen: React.FC<Props> = ({ navigation, route }) => {
           );
         })}
       </View>
+
+      {connectionNotice ? (
+        <TouchableOpacity
+          style={[
+            styles.connectionBanner,
+            { backgroundColor: themeColors.primarySoft, borderColor: themeColors.primaryBorder },
+          ]}
+          onPress={handleRefresh}
+          activeOpacity={0.85}
+        >
+          <Text style={[styles.connectionBannerText, { color: themeColors.textHeading }]} numberOfLines={2}>
+            {connectionNotice}
+          </Text>
+          <Text style={styles.connectionRetryText}>Retry</Text>
+        </TouchableOpacity>
+      ) : null}
 
       {loading && !refreshing ? (
         <View style={styles.loaderBox}>
@@ -509,13 +535,13 @@ export const CommunityScreen: React.FC<Props> = ({ navigation, route }) => {
         target={
           sheetPost
             ? {
-                type: 'post',
-                postId: sheetPost.id,
-                userId: sheetPost.author.id,
-                userName: sheetPost.author.name,
-                userHandle: sheetPost.author.username,
-                isOwn: sheetPost.isOwnPost,
-              }
+              type: 'post',
+              postId: sheetPost.id,
+              userId: sheetPost.author.id,
+              userName: sheetPost.author.name,
+              userHandle: sheetPost.author.username,
+              isOwn: sheetPost.isOwnPost,
+            }
             : null
         }
         onClose={() => setSheetPost(null)}
@@ -589,6 +615,27 @@ const styles = StyleSheet.create({
   tabPillText: {
     fontSize: 14,
     fontWeight: '600',
+  },
+  connectionBanner: {
+    marginHorizontal: 20,
+    marginBottom: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 12,
+    borderWidth: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  connectionBannerText: {
+    flex: 1,
+    fontSize: 12,
+    lineHeight: 16,
+  },
+  connectionRetryText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#FE2E31',
   },
   loaderBox: {
     flex: 1,

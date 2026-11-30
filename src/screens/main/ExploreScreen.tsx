@@ -6,6 +6,8 @@ import {
   TouchableOpacity,
   StyleSheet,
   FlatList,
+  ScrollView,
+  Modal,
   ActivityIndicator,
   RefreshControl,
   Alert,
@@ -17,6 +19,7 @@ import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { MainTabParamList, RootStackParamList } from '../../types/navigation.types';
 import { workoutService } from '../../services/workout.service';
 import { IWorkout, IProgram } from '../../types/workout.types';
+import { useAppPreferences } from '../../context/PreferencesContext';
 import { colors, spacing } from '../../theme';
 import {
   SearchIcon,
@@ -25,6 +28,7 @@ import {
   FlameIcon,
   BookmarkIcon,
   ArrowRightIcon,
+  FilterIcon,
 } from '../../components/icons';
 
 type Props = CompositeScreenProps<
@@ -134,13 +138,35 @@ const FALLBACK_WORKOUTS: IWorkout[] = [
 ];
 
 export const ExploreScreen: React.FC<Props> = ({ navigation }) => {
+  const { themeColors, t } = useAppPreferences();
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
+  const [selectedDifficulty, setSelectedDifficulty] = useState<'all' | 'beginner' | 'intermediate' | 'advanced'>('all');
+  const [selectedDuration, setSelectedDuration] = useState<'all' | 'short' | 'medium' | 'long'>('all');
+  const [selectedEquipment, setSelectedEquipment] = useState<'all' | 'bodyweight' | 'dumbbells' | 'barbell' | 'mat'>('all');
+  const [filterModalVisible, setFilterModalVisible] = useState(false);
+
   const [workouts, setWorkouts] = useState<IWorkout[]>(FALLBACK_WORKOUTS);
+  const [totalWorkouts, setTotalWorkouts] = useState<number>(FALLBACK_WORKOUTS.length);
+  const [pageLimit, setPageLimit] = useState<number>(20);
   const [featuredProgram, setFeaturedProgram] = useState<IProgram | null>(null);
   const [savedSlugs, setSavedSlugs] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+
+  const activeFilterCount =
+    (selectedDifficulty !== 'all' ? 1 : 0) +
+    (selectedDuration !== 'all' ? 1 : 0) +
+    (selectedEquipment !== 'all' ? 1 : 0);
+
+  const durationBounds =
+    selectedDuration === 'short'
+      ? { minDuration: undefined, maxDuration: 20 }
+      : selectedDuration === 'medium'
+        ? { minDuration: 21, maxDuration: 35 }
+        : selectedDuration === 'long'
+          ? { minDuration: 36, maxDuration: undefined }
+          : { minDuration: undefined, maxDuration: undefined };
 
   const fetchWorkoutsAndPrograms = useCallback(async () => {
     try {
@@ -148,27 +174,43 @@ export const ExploreScreen: React.FC<Props> = ({ navigation }) => {
       const [workoutsRes, programsRes, savedRes] = await Promise.allSettled([
         workoutService.getWorkouts({
           category: selectedCategory !== 'All' ? selectedCategory.toLowerCase() : undefined,
+          difficulty: selectedDifficulty !== 'all' ? selectedDifficulty : undefined,
+          equipment: selectedEquipment !== 'all' ? selectedEquipment : undefined,
+          minDuration: durationBounds.minDuration,
+          maxDuration: durationBounds.maxDuration,
           search: searchQuery.trim() || undefined,
+          limit: pageLimit,
         }),
         workoutService.getPrograms({ featured: true }),
         workoutService.getSavedWorkouts(),
       ]);
 
-      if (workoutsRes.status === 'fulfilled' && workoutsRes.value.success && workoutsRes.value.data.length > 0) {
+      if (workoutsRes.status === 'fulfilled' && workoutsRes.value.success) {
         setWorkouts(workoutsRes.value.data);
+        setTotalWorkouts(workoutsRes.value.total || workoutsRes.value.data.length);
       } else {
         // Fallback filter
         const filtered = FALLBACK_WORKOUTS.filter((w) => {
           const matchCat =
             selectedCategory === 'All' ||
             w.category.toLowerCase() === selectedCategory.toLowerCase();
+          const matchDiff =
+            selectedDifficulty === 'all' ||
+            w.difficulty.toLowerCase() === selectedDifficulty;
+          const matchDur =
+            (durationBounds.minDuration === undefined || w.durationMinutes >= durationBounds.minDuration) &&
+            (durationBounds.maxDuration === undefined || w.durationMinutes <= durationBounds.maxDuration);
+          const matchEquip =
+            selectedEquipment === 'all' ||
+            w.equipment.some((e) => e.toLowerCase().includes(selectedEquipment));
           const matchSearch =
             !searchQuery.trim() ||
             w.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
             w.primaryMuscles.some((m) => m.toLowerCase().includes(searchQuery.toLowerCase()));
-          return matchCat && matchSearch;
+          return matchCat && matchDiff && matchDur && matchEquip && matchSearch;
         });
         setWorkouts(filtered);
+        setTotalWorkouts(filtered.length);
       }
 
       if (programsRes.status === 'fulfilled' && programsRes.value.success && programsRes.value.data.length > 0) {
@@ -184,7 +226,15 @@ export const ExploreScreen: React.FC<Props> = ({ navigation }) => {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [selectedCategory, searchQuery]);
+  }, [
+    selectedCategory,
+    selectedDifficulty,
+    selectedEquipment,
+    durationBounds.minDuration,
+    durationBounds.maxDuration,
+    searchQuery,
+    pageLimit,
+  ]);
 
   useEffect(() => {
     fetchWorkoutsAndPrograms();
@@ -216,27 +266,64 @@ export const ExploreScreen: React.FC<Props> = ({ navigation }) => {
   const capitalize = (str: string) => str.charAt(0).toUpperCase() + str.slice(1);
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
+    <SafeAreaView style={[styles.container, { backgroundColor: themeColors.background }]} edges={['top']}>
       {/* Header (Figma #2333:736) */}
       <View style={styles.header}>
-        <Text style={styles.title}>Explore</Text>
+        <Text style={[styles.title, { color: themeColors.textHeading }]}>{t('exploreTitle')}</Text>
 
-        {/* Search Bar (Figma #2333:748) */}
-        <View style={styles.searchBar}>
-          <SearchIcon size={18} color="#999999" style={styles.searchIcon} />
-          <TextInput
-            style={styles.searchInput}
-            placeholder="Search workouts"
-            placeholderTextColor="#999999"
-            value={searchQuery}
-            onChangeText={setSearchQuery}
-            returnKeyType="search"
-          />
-          {searchQuery ? (
-            <TouchableOpacity onPress={() => setSearchQuery('')} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-              <CloseIcon size={16} color="#999999" />
-            </TouchableOpacity>
-          ) : null}
+        {/* Search + Filter Bar (Figma #2333:748) */}
+        <View style={styles.searchRow}>
+          <View
+            style={[
+              styles.searchBar,
+              {
+                flex: 1,
+                backgroundColor: themeColors.surfaceSecondary,
+                borderColor: themeColors.border,
+              },
+            ]}
+          >
+            <SearchIcon size={18} color={themeColors.textMuted} style={styles.searchIcon} />
+            <TextInput
+              style={[styles.searchInput, { color: themeColors.textHeading }]}
+              placeholder={t('searchWorkouts')}
+              placeholderTextColor={themeColors.textMuted}
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+              returnKeyType="search"
+            />
+            {searchQuery ? (
+              <TouchableOpacity
+                onPress={() => setSearchQuery('')}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              >
+                <CloseIcon size={16} color={themeColors.textMuted} />
+              </TouchableOpacity>
+            ) : null}
+          </View>
+
+          <TouchableOpacity
+            style={[
+              styles.filterButton,
+              {
+                backgroundColor:
+                  activeFilterCount > 0 ? themeColors.primarySoft : themeColors.surfaceSecondary,
+                borderColor: activeFilterCount > 0 ? themeColors.primary : themeColors.border,
+              },
+            ]}
+            onPress={() => setFilterModalVisible(true)}
+            activeOpacity={0.8}
+          >
+            <FilterIcon
+              size={18}
+              color={activeFilterCount > 0 ? '#FE2E31' : themeColors.textHeading}
+            />
+            {activeFilterCount > 0 ? (
+              <View style={styles.filterBadge}>
+                <Text style={styles.filterBadgeText}>{activeFilterCount}</Text>
+              </View>
+            ) : null}
+          </TouchableOpacity>
         </View>
       </View>
 
@@ -252,11 +339,19 @@ export const ExploreScreen: React.FC<Props> = ({ navigation }) => {
             const isSelected = selectedCategory === item;
             return (
               <TouchableOpacity
-                style={[styles.categoryChip, isSelected && styles.categoryChipSelected]}
+                style={[
+                  styles.categoryChip,
+                  { backgroundColor: isSelected ? themeColors.primary : themeColors.surfaceSecondary },
+                ]}
                 onPress={() => setSelectedCategory(item)}
                 activeOpacity={0.8}
               >
-                <Text style={[styles.categoryText, isSelected && styles.categoryTextSelected]}>
+                <Text
+                  style={[
+                    styles.categoryText,
+                    { color: isSelected ? '#FFFFFF' : themeColors.textSecondary },
+                  ]}
+                >
                   {item}
                 </Text>
               </TouchableOpacity>
@@ -299,8 +394,10 @@ export const ExploreScreen: React.FC<Props> = ({ navigation }) => {
 
         {/* Section Header: Workouts for you (Figma #2333:801) */}
         <View style={styles.listHeaderRow}>
-          <Text style={styles.sectionHeader}>Workouts for you</Text>
-          {loading && !refreshing && <ActivityIndicator size="small" color={colors.primary} />}
+          <Text style={[styles.sectionHeader, { color: themeColors.textHeading }]}>
+            {t('workoutsForYou')}
+          </Text>
+          {loading && !refreshing && <ActivityIndicator size="small" color={themeColors.primary} />}
         </View>
 
         {/* Workouts List */}
@@ -310,12 +407,42 @@ export const ExploreScreen: React.FC<Props> = ({ navigation }) => {
           showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.workoutsList}
           refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />
+            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={themeColors.primary} />
+          }
+          ListFooterComponent={
+            workouts.length < totalWorkouts ? (
+              <TouchableOpacity
+                style={[
+                  styles.loadMoreBtn,
+                  { backgroundColor: themeColors.surface, borderColor: themeColors.border },
+                ]}
+                onPress={() => setPageLimit((n) => n + 20)}
+                activeOpacity={0.8}
+              >
+                <Text style={styles.loadMoreText}>Load more workouts</Text>
+              </TouchableOpacity>
+            ) : undefined
           }
           ListEmptyComponent={
             <View style={styles.emptyContainer}>
-              <SearchIcon size={36} color={colors.textMuted} style={{ marginBottom: 10 }} />
-              <Text style={styles.emptyText}>No workouts match your search</Text>
+              <SearchIcon size={36} color={themeColors.textMuted} style={{ marginBottom: 10 }} />
+              <Text style={[styles.emptyText, { color: themeColors.textMuted }]}>
+                No workouts match your filters
+              </Text>
+              {activeFilterCount > 0 ? (
+                <TouchableOpacity
+                  onPress={() => {
+                    setSelectedDifficulty('all');
+                    setSelectedDuration('all');
+                    setSelectedEquipment('all');
+                  }}
+                  style={{ marginTop: 10 }}
+                >
+                  <Text style={{ color: '#FE2E31', fontWeight: '700', fontSize: 14 }}>
+                    Clear filters
+                  </Text>
+                </TouchableOpacity>
+              ) : null}
             </View>
           }
           renderItem={({ item }: { item: IWorkout }) => {
@@ -323,7 +450,10 @@ export const ExploreScreen: React.FC<Props> = ({ navigation }) => {
 
             return (
               <TouchableOpacity
-                style={styles.workoutCard}
+                style={[
+                  styles.workoutCard,
+                  { backgroundColor: themeColors.surface, borderColor: themeColors.border },
+                ]}
                 activeOpacity={0.88}
                 onPress={() =>
                   navigation.navigate('WorkoutPreview', {
@@ -332,15 +462,15 @@ export const ExploreScreen: React.FC<Props> = ({ navigation }) => {
                   })
                 }
               >
-                <View style={styles.cardThumbnail}>
+                <View style={[styles.cardThumbnail, { backgroundColor: themeColors.primarySoft }]}>
                   <FlameIcon size={24} />
                 </View>
 
                 <View style={styles.cardContent}>
-                  <Text style={styles.workoutTitle} numberOfLines={1}>
+                  <Text style={[styles.workoutTitle, { color: themeColors.textHeading }]} numberOfLines={1}>
                     {item.title}
                   </Text>
-                  <Text style={styles.workoutMeta}>
+                  <Text style={[styles.workoutMeta, { color: themeColors.textSecondary }]}>
                     {item.durationMinutes} min · {capitalize(item.difficulty)}
                   </Text>
                   <View style={styles.calorieRow}>
@@ -361,7 +491,7 @@ export const ExploreScreen: React.FC<Props> = ({ navigation }) => {
                 >
                   <BookmarkIcon
                     size={22}
-                    color={isSaved ? '#FE2E31' : '#999999'}
+                    color={isSaved ? '#FE2E31' : themeColors.textMuted}
                     filled={isSaved}
                   />
                 </TouchableOpacity>
@@ -370,6 +500,169 @@ export const ExploreScreen: React.FC<Props> = ({ navigation }) => {
           }}
         />
       </View>
+
+      {/* Filter Bottom Sheet Modal (Level, Duration, Equipment) */}
+      <Modal
+        visible={filterModalVisible}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setFilterModalVisible(false)}
+      >
+        <View style={[styles.modalOverlay, { backgroundColor: themeColors.overlay }]}>
+          <View style={[styles.filterModalCard, { backgroundColor: themeColors.surface }]}>
+            <View style={styles.filterModalHeader}>
+              <Text style={[styles.filterModalTitle, { color: themeColors.textHeading }]}>
+                Filter workouts
+              </Text>
+              <TouchableOpacity onPress={() => setFilterModalVisible(false)}>
+                <CloseIcon size={20} color={themeColors.textHeading} />
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView showsVerticalScrollIndicator={false}>
+              <Text style={[styles.filterGroupLabel, { color: themeColors.textMuted }]}>LEVEL</Text>
+              <View style={styles.filterChipsWrap}>
+                {(
+                  [
+                    { id: 'all', label: 'Any' },
+                    { id: 'beginner', label: 'Beginner' },
+                    { id: 'intermediate', label: 'Intermediate' },
+                    { id: 'advanced', label: 'Advanced' },
+                  ] as const
+                ).map((opt) => {
+                  const active = selectedDifficulty === opt.id;
+                  return (
+                    <TouchableOpacity
+                      key={opt.id}
+                      style={[
+                        styles.filterChip,
+                        {
+                          backgroundColor: active
+                            ? themeColors.primarySoft
+                            : themeColors.surfaceSecondary,
+                          borderColor: active ? '#FE2E31' : themeColors.border,
+                        },
+                      ]}
+                      onPress={() => setSelectedDifficulty(opt.id)}
+                    >
+                      <Text
+                        style={[
+                          styles.filterChipText,
+                          { color: active ? '#FE2E31' : themeColors.textHeading },
+                        ]}
+                      >
+                        {opt.label}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+
+              <Text style={[styles.filterGroupLabel, { color: themeColors.textMuted }]}>
+                DURATION
+              </Text>
+              <View style={styles.filterChipsWrap}>
+                {(
+                  [
+                    { id: 'all', label: 'Any length' },
+                    { id: 'short', label: '≤ 20 min' },
+                    { id: 'medium', label: '21–35 min' },
+                    { id: 'long', label: '36+ min' },
+                  ] as const
+                ).map((opt) => {
+                  const active = selectedDuration === opt.id;
+                  return (
+                    <TouchableOpacity
+                      key={opt.id}
+                      style={[
+                        styles.filterChip,
+                        {
+                          backgroundColor: active
+                            ? themeColors.primarySoft
+                            : themeColors.surfaceSecondary,
+                          borderColor: active ? '#FE2E31' : themeColors.border,
+                        },
+                      ]}
+                      onPress={() => setSelectedDuration(opt.id)}
+                    >
+                      <Text
+                        style={[
+                          styles.filterChipText,
+                          { color: active ? '#FE2E31' : themeColors.textHeading },
+                        ]}
+                      >
+                        {opt.label}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+
+              <Text style={[styles.filterGroupLabel, { color: themeColors.textMuted }]}>
+                EQUIPMENT
+              </Text>
+              <View style={styles.filterChipsWrap}>
+                {(
+                  [
+                    { id: 'all', label: 'Any equipment' },
+                    { id: 'bodyweight', label: 'Bodyweight' },
+                    { id: 'mat', label: 'Mat' },
+                    { id: 'dumbbells', label: 'Dumbbells' },
+                    { id: 'barbell', label: 'Barbell' },
+                  ] as const
+                ).map((opt) => {
+                  const active = selectedEquipment === opt.id;
+                  return (
+                    <TouchableOpacity
+                      key={opt.id}
+                      style={[
+                        styles.filterChip,
+                        {
+                          backgroundColor: active
+                            ? themeColors.primarySoft
+                            : themeColors.surfaceSecondary,
+                          borderColor: active ? '#FE2E31' : themeColors.border,
+                        },
+                      ]}
+                      onPress={() => setSelectedEquipment(opt.id)}
+                    >
+                      <Text
+                        style={[
+                          styles.filterChipText,
+                          { color: active ? '#FE2E31' : themeColors.textHeading },
+                        ]}
+                      >
+                        {opt.label}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            </ScrollView>
+
+            <View style={styles.filterModalFooter}>
+              <TouchableOpacity
+                style={[styles.clearFilterBtn, { borderColor: themeColors.border }]}
+                onPress={() => {
+                  setSelectedDifficulty('all');
+                  setSelectedDuration('all');
+                  setSelectedEquipment('all');
+                }}
+              >
+                <Text style={[styles.clearFilterBtnText, { color: themeColors.textHeading }]}>
+                  Reset
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.applyFilterBtn}
+                onPress={() => setFilterModalVisible(false)}
+              >
+                <Text style={styles.applyFilterBtnText}>Apply filters</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 };
@@ -557,5 +850,120 @@ const styles = StyleSheet.create({
   emptyText: {
     fontSize: 14,
     color: '#999999',
+  },
+  searchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  filterButton: {
+    width: 48,
+    height: 48,
+    borderRadius: 16,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+  },
+  filterBadge: {
+    position: 'absolute',
+    top: 6,
+    right: 6,
+    minWidth: 16,
+    height: 16,
+    borderRadius: 8,
+    backgroundColor: '#FE2E31',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 3,
+  },
+  filterBadgeText: {
+    color: '#FFFFFF',
+    fontSize: 10,
+    fontWeight: '700',
+  },
+  loadMoreBtn: {
+    paddingVertical: 12,
+    borderRadius: 14,
+    borderWidth: 1,
+    alignItems: 'center',
+    marginTop: 6,
+  },
+  loadMoreText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#FE2E31',
+  },
+  modalOverlay: {
+    flex: 1,
+    justifyContent: 'flex-end',
+  },
+  filterModalCard: {
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    padding: 20,
+    maxHeight: '78%',
+  },
+  filterModalHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 16,
+  },
+  filterModalTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+  },
+  filterGroupLabel: {
+    fontSize: 12,
+    fontWeight: '700',
+    letterSpacing: 0.6,
+    marginTop: 14,
+    marginBottom: 8,
+  },
+  filterChipsWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  filterChip: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 18,
+    borderWidth: 1,
+  },
+  filterChipText: {
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  filterModalFooter: {
+    flexDirection: 'row',
+    gap: 10,
+    marginTop: 22,
+  },
+  clearFilterBtn: {
+    flex: 1,
+    height: 46,
+    borderRadius: 23,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  clearFilterBtnText: {
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  applyFilterBtn: {
+    flex: 2,
+    height: 46,
+    borderRadius: 23,
+    backgroundColor: '#FE2E31',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  applyFilterBtnText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#FFFFFF',
   },
 });

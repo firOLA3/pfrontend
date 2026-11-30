@@ -25,6 +25,7 @@ export const MainTabNavigator: React.FC = () => {
       initialRouteName="Home"
       screenOptions={{
         headerShown: false,
+        animation: 'shift',
         tabBarActiveTintColor: themeColors.primary,
         tabBarInactiveTintColor: themeColors.textSecondary,
         tabBarStyle: {

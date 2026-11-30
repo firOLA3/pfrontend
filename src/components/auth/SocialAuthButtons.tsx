@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator, Alert } from 'react-native';
 import { useAuth } from '../../context/AuthContext';
+import { useAppPreferences } from '../../context/PreferencesContext';
 import { signInWithGoogle } from '../../services/googleAuth.service';
 import { colors } from '../../theme';
 
@@ -13,6 +14,7 @@ interface SocialAuthButtonsProps {
  */
 export const SocialAuthButtons: React.FC<SocialAuthButtonsProps> = ({ disabled = false }) => {
   const { oauthLogin } = useAuth();
+  const { themeColors } = useAppPreferences();
   const [oauthLoading, setOauthLoading] = useState<'google' | 'apple' | null>(null);
 
   const handleGoogleAuth = async () => {
@@ -46,31 +48,39 @@ export const SocialAuthButtons: React.FC<SocialAuthButtonsProps> = ({ disabled =
   return (
     <View>
       <View style={styles.dividerRow}>
-        <View style={styles.dividerLine} />
-        <Text style={styles.dividerText}>or continue with</Text>
-        <View style={styles.dividerLine} />
+        <View style={[styles.dividerLine, { backgroundColor: themeColors.border }]} />
+        <Text style={[styles.dividerText, { color: themeColors.textSecondary }]}>
+          or continue with
+        </Text>
+        <View style={[styles.dividerLine, { backgroundColor: themeColors.border }]} />
       </View>
 
       <View style={styles.socialGroup}>
         <TouchableOpacity
-          style={styles.socialButton}
+          style={[
+            styles.socialButton,
+            { backgroundColor: themeColors.surface, borderColor: themeColors.border },
+          ]}
           activeOpacity={0.85}
           disabled={isBusy}
           onPress={handleAppleAuth}
         >
-          <Text style={styles.socialButtonText}> Apple</Text>
+          <Text style={[styles.socialButtonText, { color: themeColors.textPrimary }]}> Apple</Text>
         </TouchableOpacity>
 
         <TouchableOpacity
-          style={styles.socialButton}
+          style={[
+            styles.socialButton,
+            { backgroundColor: themeColors.surface, borderColor: themeColors.border },
+          ]}
           activeOpacity={0.85}
           disabled={isBusy}
           onPress={handleGoogleAuth}
         >
           {oauthLoading === 'google' ? (
-            <ActivityIndicator size="small" color={colors.textPrimary} />
+            <ActivityIndicator size="small" color={themeColors.textPrimary} />
           ) : (
-            <Text style={styles.socialButtonText}>Google</Text>
+            <Text style={[styles.socialButtonText, { color: themeColors.textPrimary }]}>Google</Text>
           )}
         </TouchableOpacity>
       </View>

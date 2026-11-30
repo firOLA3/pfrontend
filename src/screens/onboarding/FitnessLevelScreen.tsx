@@ -12,6 +12,7 @@ import { OnboardingStackParamList } from '../../types/navigation.types';
 import { colors, spacing } from '../../theme';
 import { userService } from '../../services/user.service';
 import { useAuth } from '../../context/AuthContext';
+import { useAppPreferences } from '../../context/PreferencesContext';
 
 type Props = NativeStackScreenProps<OnboardingStackParamList, 'FitnessLevel'>;
 
@@ -51,6 +52,7 @@ const LEVELS: LevelOption[] = [
 
 export const FitnessLevelScreen: React.FC<Props> = ({ navigation }) => {
   const { updateUser } = useAuth();
+  const { themeColors } = useAppPreferences();
   const [selectedLevel, setSelectedLevel] = useState<Level>('intermediate');
 
   const handleContinue = () => {
@@ -74,13 +76,16 @@ export const FitnessLevelScreen: React.FC<Props> = ({ navigation }) => {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={[styles.container, { backgroundColor: themeColors.background }]}>
       <View style={styles.header}>
-        <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
-          <Text style={styles.backButtonText}>←</Text>
+        <TouchableOpacity
+          style={[styles.backButton, { backgroundColor: themeColors.surfaceSecondary }]}
+          onPress={() => navigation.goBack()}
+        >
+          <Text style={[styles.backButtonText, { color: themeColors.textPrimary }]}>←</Text>
         </TouchableOpacity>
         {/* Progress indicator: Step 2 of 5 */}
-        <View style={styles.progressBarContainer}>
+        <View style={[styles.progressBarContainer, { backgroundColor: themeColors.surfaceSecondary }]}>
           <View style={[styles.progressBar, { width: '40%' }]} />
         </View>
         <View style={{ width: 40 }} />
@@ -88,8 +93,12 @@ export const FitnessLevelScreen: React.FC<Props> = ({ navigation }) => {
 
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         <View style={styles.titleBlock}>
-          <Text style={styles.title}>Choose your workout level</Text>
-          <Text style={styles.subtitle}>We’ll adjust the workouts to match your level</Text>
+          <Text style={[styles.title, { color: themeColors.textPrimary }]}>
+            Choose your workout level
+          </Text>
+          <Text style={[styles.subtitle, { color: themeColors.textSecondary }]}>
+            We’ll adjust the workouts to match your level
+          </Text>
         </View>
 
         <View style={styles.list}>
@@ -98,25 +107,42 @@ export const FitnessLevelScreen: React.FC<Props> = ({ navigation }) => {
             return (
               <TouchableOpacity
                 key={level.id}
-                style={[styles.card, isSelected && styles.cardSelected]}
+                style={[
+                  styles.card,
+                  { backgroundColor: themeColors.surface, borderColor: themeColors.border },
+                  isSelected && {
+                    borderColor: themeColors.primary,
+                    backgroundColor: themeColors.primarySoft,
+                  },
+                ]}
                 onPress={() => setSelectedLevel(level.id)}
                 activeOpacity={0.85}
               >
                 <View style={styles.cardHeader}>
                   <View style={styles.badgeRow}>
                     <Text style={styles.badgeIcon}>{level.badge}</Text>
-                    <Text style={[styles.cardTitle, isSelected && styles.cardTitleSelected]}>
+                    <Text style={[styles.cardTitle, { color: themeColors.textPrimary }]}>
                       {level.title}
                     </Text>
                   </View>
-                  <View style={[styles.radio, isSelected && styles.radioSelected]}>
+                  <View
+                    style={[
+                      styles.radio,
+                      { borderColor: themeColors.border },
+                      isSelected && styles.radioSelected,
+                    ]}
+                  >
                     {isSelected && <View style={styles.radioDot} />}
                   </View>
                 </View>
 
-                <Text style={styles.cardSubtitle}>{level.subtitle}</Text>
-                <View style={styles.frequencyTag}>
-                  <Text style={styles.frequencyText}>{level.frequency}</Text>
+                <Text style={[styles.cardSubtitle, { color: themeColors.textSecondary }]}>
+                  {level.subtitle}
+                </Text>
+                <View style={[styles.frequencyTag, { backgroundColor: themeColors.surfaceSecondary }]}>
+                  <Text style={[styles.frequencyText, { color: themeColors.textSecondary }]}>
+                    {level.frequency}
+                  </Text>
                 </View>
               </TouchableOpacity>
             );
@@ -134,11 +160,8 @@ export const FitnessLevelScreen: React.FC<Props> = ({ navigation }) => {
           <Text style={styles.continueButtonText}>Continue</Text>
         </TouchableOpacity>
 
-        <TouchableOpacity
-          onPress={handleSkip}
-          style={styles.skipButton}
-        >
-          <Text style={styles.skipText}>Skip for now</Text>
+        <TouchableOpacity onPress={handleSkip} style={styles.skipButton}>
+          <Text style={[styles.skipText, { color: themeColors.textSecondary }]}>Skip for now</Text>
         </TouchableOpacity>
       </View>
     </SafeAreaView>
