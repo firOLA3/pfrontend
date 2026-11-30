@@ -79,7 +79,7 @@ export const SignUpScreen: React.FC<Props> = ({ navigation }) => {
               <Text style={styles.inputLabel}>Name</Text>
               <TextInput
                 style={styles.input}
-                placeholder="Alex Johnson"
+                placeholder="Your full name"
                 placeholderTextColor={colors.textMuted}
                 value={name}
                 onChangeText={setName}

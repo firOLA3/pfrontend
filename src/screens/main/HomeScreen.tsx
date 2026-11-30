@@ -16,6 +16,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Circle } from 'react-native-svg';
 import { MainTabParamList, RootStackParamList } from '../../types/navigation.types';
 import { useAuth } from '../../context/AuthContext';
+import { useAppPreferences } from '../../context/PreferencesContext';
 import { authService } from '../../services/auth.service';
 import { workoutService, ISessionRecord } from '../../services/workout.service';
 import { IWorkout } from '../../types/workout.types';
@@ -47,6 +48,8 @@ interface CircularRingProps {
   valueText: string | number;
   subText: string;
   badge: React.ReactNode;
+  valueColor?: string;
+  subColor?: string;
 }
 
 const CircularProgressRing: React.FC<CircularRingProps> = ({
@@ -58,6 +61,8 @@ const CircularProgressRing: React.FC<CircularRingProps> = ({
   valueText,
   subText,
   badge,
+  valueColor = '#000000',
+  subColor = '#5C5C5C',
 }) => {
   const radius = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radius;
@@ -93,8 +98,8 @@ const CircularProgressRing: React.FC<CircularRingProps> = ({
 
       {/* Center Label */}
       <View style={styles.ringTextCenter}>
-        <Text style={styles.ringNumberText}>{valueText}</Text>
-        <Text style={styles.ringUnitText}>{subText}</Text>
+        <Text style={[styles.ringNumberText, { color: valueColor }]}>{valueText}</Text>
+        <Text style={[styles.ringUnitText, { color: subColor }]}>{subText}</Text>
       </View>
     </View>
   );
@@ -102,6 +107,7 @@ const CircularProgressRing: React.FC<CircularRingProps> = ({
 
 export const HomeScreen: React.FC<Props> = ({ navigation }) => {
   const { user, updateUser } = useAuth();
+  const { isDark, themeColors } = useAppPreferences();
   const [todayWorkout, setTodayWorkout] = useState<IWorkout | null>(null);
   const [sessions, setSessions] = useState<ISessionRecord[]>([]);
 
@@ -109,7 +115,7 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
   const currentHour = new Date().getHours();
   const timeGreeting =
     currentHour < 12 ? 'Good Morning' : currentHour < 18 ? 'Good Afternoon' : 'Good Evening';
-  const displayName = user?.name ? user.name.split(' ')[0] : 'Kaysolo';
+  const displayName = user?.name ? user.name.split(' ')[0] : 'Athlete';
 
   // Refresh user data & sessions whenever the screen comes into focus
   useFocusEffect(
@@ -227,7 +233,7 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
     : 'Intermediate';
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={[styles.container, { backgroundColor: themeColors.background }]}>
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
@@ -239,57 +245,65 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
             onPress={() => navigation.navigate('Menu')}
             activeOpacity={0.7}
           >
-            <MenuIcon size={24} color="#000000" />
+            <MenuIcon size={24} color={themeColors.textPrimary} />
           </TouchableOpacity>
           <TouchableOpacity
             style={styles.iconButton}
             onPress={() => navigation.navigate('Notifications')}
             activeOpacity={0.7}
           >
-            <BellIcon size={24} color="#000000" />
+            <BellIcon size={24} color={themeColors.textPrimary} />
           </TouchableOpacity>
         </View>
 
         {/* 2. Greeting Block (Figma #2172:1527) */}
         <View style={styles.greetingBlock}>
-          <Text style={styles.greetingTitle}>
+          <Text style={[styles.greetingTitle, { color: themeColors.textPrimary }]}>
             {timeGreeting}, {displayName}
           </Text>
-          <Text style={styles.greetingSubtitle}>{goalSubtitle}</Text>
+          <Text style={[styles.greetingSubtitle, { color: themeColors.textMuted }]}>
+            {goalSubtitle}
+          </Text>
         </View>
 
         {/* 3. Today's Workout Card (Figma #2172:1581) */}
         <LinearGradient
-          colors={['#FFF5F5', '#FFFFFF']}
+          colors={isDark ? ['#281316', '#18181E'] : ['#FFF5F5', '#FFFFFF']}
           start={{ x: 1, y: 0 }}
           end={{ x: 0, y: 1 }}
-          style={styles.todayCard}
+          style={[styles.todayCard, { borderColor: themeColors.border }]}
         >
           <View style={styles.todayTopRow}>
             {/* Left Content Column */}
             <View style={styles.todayLeftCol}>
               <Text style={styles.todayLabel}>Today’s Workout</Text>
-              <Text style={styles.todayTitle} numberOfLines={2}>
+              <Text style={[styles.todayTitle, { color: themeColors.textPrimary }]} numberOfLines={2}>
                 {workoutTitle}
               </Text>
 
               {/* Tag Pills Row 1 */}
               <View style={styles.pillRow}>
-                <View style={styles.pillBadge}>
+                <View style={[styles.pillBadge, { backgroundColor: themeColors.primarySoft }]}>
                   <TimeIcon size={12} color="#FE2E31" style={{ marginRight: 3 }} />
-                  <Text style={styles.pillText}>{workoutDuration} min</Text>
+                  <Text style={[styles.pillText, { color: themeColors.textMuted }]}>
+                    {workoutDuration} min
+                  </Text>
                 </View>
-                <View style={styles.pillBadge}>
+                <View style={[styles.pillBadge, { backgroundColor: themeColors.primarySoft }]}>
                   <CaloriesIcon size={12} color="#FE2E31" style={{ marginRight: 3 }} />
-                  <Text style={styles.pillText}>{workoutCalories} kcal</Text>
+                  <Text style={[styles.pillText, { color: themeColors.textMuted }]}>
+                    {workoutCalories} kcal
+                  </Text>
                 </View>
               </View>
 
               {/* Tag Pills Row 2 */}
               <View style={[styles.pillRow, { marginTop: 6 }]}>
-                <View style={styles.pillBadge}>
+                <View style={[styles.pillBadge, { backgroundColor: themeColors.primarySoft }]}>
                   <LevelIcon size={12} color="#FE2E31" style={{ marginRight: 3 }} />
-                  <Text style={styles.pillText}>{workoutDifficulty}</Text>
+                  <Text style={[styles.pillText, { color: themeColors.textMuted }]}>
+                    {workoutDifficulty}
+                  </Text>
                 </View>
               </View>
             </View>
@@ -324,31 +338,49 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
         {/* 4. Circular Progress Cards Row (Figma #2175:2153) */}
         <View style={styles.statsRow}>
           {/* Card 1: Calories Burned (Figma #2174:1679) */}
-          <View style={styles.statCard}>
-            <Text style={styles.statCardTitle}>Calories Burned</Text>
+          <View
+            style={[
+              styles.statCard,
+              { backgroundColor: themeColors.surface, borderColor: themeColors.border },
+            ]}
+          >
+            <Text style={[styles.statCardTitle, { color: themeColors.textPrimary }]}>
+              Calories Burned
+            </Text>
             <CircularProgressRing
               size={120}
               strokeWidth={7}
               percent={caloriePercent}
               color="#FF6D00"
-              trackColor="#FFF0E5"
+              trackColor={isDark ? '#332418' : '#FFF0E5'}
               valueText={totalCalories}
               subText={`/${calorieGoal}kcal`}
+              valueColor={themeColors.textPrimary}
+              subColor={themeColors.textMuted}
               badge={<CalRingIcon size={32} />}
             />
           </View>
 
           {/* Card 2: Active Time (Figma #2174:1680) */}
-          <View style={styles.statCard}>
-            <Text style={styles.statCardTitle}>Active Time</Text>
+          <View
+            style={[
+              styles.statCard,
+              { backgroundColor: themeColors.surface, borderColor: themeColors.border },
+            ]}
+          >
+            <Text style={[styles.statCardTitle, { color: themeColors.textPrimary }]}>
+              Active Time
+            </Text>
             <CircularProgressRing
               size={120}
               strokeWidth={7}
               percent={minutePercent}
               color="#36C25F"
-              trackColor="#EBF9EF"
+              trackColor={isDark ? '#182E20' : '#EBF9EF'}
               valueText={totalMinutes}
               subText={`/${minuteGoal}min`}
+              valueColor={themeColors.textPrimary}
+              subColor={themeColors.textMuted}
               badge={<TimeRingIcon size={32} />}
             />
           </View>
@@ -357,19 +389,29 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
         {/* 5. Activity Overview Section (Figma #2174:1991) */}
         <View style={styles.activitySection}>
           <View style={styles.activityHeaderRow}>
-            <Text style={styles.activityTitle}>Activity Overview</Text>
+            <Text style={[styles.activityTitle, { color: themeColors.textPrimary }]}>
+              Activity Overview
+            </Text>
             <TouchableOpacity
-              style={styles.todayPill}
+              style={[
+                styles.todayPill,
+                { backgroundColor: themeColors.surface, borderColor: themeColors.border },
+              ]}
               activeOpacity={0.8}
               onPress={() => navigation.navigate('WorkoutHistory')}
             >
-              <Text style={styles.todayPillText}>Today</Text>
-              <ArrowRightIcon size={14} color="#000000" />
+              <Text style={[styles.todayPillText, { color: themeColors.textPrimary }]}>Today</Text>
+              <ArrowRightIcon size={14} color={themeColors.textPrimary} />
             </TouchableOpacity>
           </View>
 
           {/* Activity Chart Card (Figma #2174:1990) */}
-          <View style={styles.chartCard}>
+          <View
+            style={[
+              styles.chartCard,
+              { backgroundColor: themeColors.surface, borderColor: themeColors.border },
+            ]}
+          >
             {/* Chart Graphic Area */}
             <View style={styles.chartBodyRow}>
               {/* Y-Axis Labels */}

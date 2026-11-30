@@ -50,8 +50,15 @@ export interface User {
     workoutReminders: boolean;
     streakAlerts: boolean;
     communityUpdates: boolean;
+    likesComments?: boolean;
+    weeklySummary?: boolean;
+    tipsNews?: boolean;
     quietHoursStart: string;
     quietHoursEnd: string;
+  };
+  preferences?: {
+    language: 'en' | 'es' | 'fr' | 'pt' | 'de' | 'it';
+    appearance: 'light' | 'dark' | 'system';
   };
   subscription?: {
     tier: 'free' | 'premium';

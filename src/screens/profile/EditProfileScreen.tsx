@@ -371,7 +371,7 @@ export const EditProfileScreen: React.FC<Props> = ({ navigation }) => {
                 style={styles.input}
                 value={name}
                 onChangeText={setName}
-                placeholder="Alex Johnson"
+                placeholder="Your full name"
                 placeholderTextColor="#999999"
                 autoCapitalize="words"
               />

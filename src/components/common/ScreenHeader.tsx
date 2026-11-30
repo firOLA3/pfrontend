@@ -2,6 +2,7 @@ import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, ViewStyle } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useAuth } from '../../context/AuthContext';
+import { useAppPreferences } from '../../context/PreferencesContext';
 import { ArrowRightIcon } from '../icons';
 
 interface ScreenHeaderProps {
@@ -23,6 +24,7 @@ export const ScreenHeader: React.FC<ScreenHeaderProps> = ({
 }) => {
   const navigation = useNavigation<any>();
   const { isAuthenticated } = useAuth();
+  const { themeColors } = useAppPreferences();
 
   const handleBack = () => {
     if (onBack) {
@@ -37,20 +39,20 @@ export const ScreenHeader: React.FC<ScreenHeaderProps> = ({
   };
 
   return (
-    <View style={[styles.header, style]}>
+    <View style={[styles.header, { backgroundColor: themeColors.background }, style]}>
       <View style={styles.leftGroup}>
         <TouchableOpacity
-          style={styles.backButton}
+          style={[styles.backButton, { backgroundColor: themeColors.primaryLight }]}
           onPress={handleBack}
           activeOpacity={0.75}
           accessibilityLabel="Go back"
         >
           <View style={styles.rotatedArrow}>
-            <ArrowRightIcon size={20} color="#111111" />
+            <ArrowRightIcon size={20} color={themeColors.textHeading} />
           </View>
         </TouchableOpacity>
         {title ? (
-          <Text style={styles.title} numberOfLines={1}>
+          <Text style={[styles.title, { color: themeColors.textHeading }]} numberOfLines={1}>
             {title}
           </Text>
         ) : null}

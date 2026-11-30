@@ -17,6 +17,9 @@ import { EditProfileScreen } from '../screens/profile/EditProfileScreen';
 import { MyPlanScreen } from '../screens/plan/MyPlanScreen';
 import { AchievementsScreen } from '../screens/achievements/AchievementsScreen';
 import { SettingsScreen } from '../screens/settings/SettingsScreen';
+import { NotificationSettingsScreen } from '../screens/settings/NotificationSettingsScreen';
+import { LanguageScreen } from '../screens/settings/LanguageScreen';
+import { AppearanceScreen } from '../screens/settings/AppearanceScreen';
 import { ConnectedDevicesScreen } from '../screens/devices/ConnectedDevicesScreen';
 import { SplashScreen } from '../screens/auth/SplashScreen';
 import { PremiumScreen } from '../screens/subscription/PremiumScreen';
@@ -31,6 +34,12 @@ import { HelpSupportScreen } from '../screens/support/HelpSupportScreen';
 import { ContactSupportScreen } from '../screens/support/ContactSupportScreen';
 import { RateAppScreen } from '../screens/support/RateAppScreen';
 import { SendFeedbackScreen } from '../screens/support/SendFeedbackScreen';
+import { NewPostScreen } from '../screens/community/NewPostScreen';
+import { PostDetailScreen } from '../screens/community/PostDetailScreen';
+import { UserProfileScreen } from '../screens/community/UserProfileScreen';
+import { FindFriendsScreen } from '../screens/community/FindFriendsScreen';
+import { ChallengeDetailScreen } from '../screens/community/ChallengeDetailScreen';
+import { WeeklyLeaderboardScreen } from '../screens/community/WeeklyLeaderboardScreen';
 import { colors } from '../theme';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -141,6 +150,27 @@ export const RootNavigator: React.FC = () => {
           animation: 'slide_from_right',
         }}
       />
+      <Stack.Screen
+        name="NotificationSettings"
+        component={NotificationSettingsScreen}
+        options={{
+          animation: 'slide_from_right',
+        }}
+      />
+      <Stack.Screen
+        name="LanguageSettings"
+        component={LanguageScreen}
+        options={{
+          animation: 'slide_from_right',
+        }}
+      />
+      <Stack.Screen
+        name="AppearanceSettings"
+        component={AppearanceScreen}
+        options={{
+          animation: 'slide_from_right',
+        }}
+      />
       {/* Connected Devices Screen (Figma #2420:343) */}
       <Stack.Screen
         name="ConnectedDevices"
@@ -219,6 +249,50 @@ export const RootNavigator: React.FC = () => {
       <Stack.Screen
         name="SendFeedback"
         component={SendFeedbackScreen}
+        options={{
+          animation: 'slide_from_right',
+        }}
+      />
+      {/* Phase 4: Community, Challenges & Leaderboards (Figma #2434:911) */}
+      <Stack.Screen
+        name="NewPost"
+        component={NewPostScreen}
+        options={{
+          presentation: 'modal',
+          animation: 'slide_from_bottom',
+        }}
+      />
+      <Stack.Screen
+        name="PostDetail"
+        component={PostDetailScreen}
+        options={{
+          animation: 'slide_from_right',
+        }}
+      />
+      <Stack.Screen
+        name="UserProfile"
+        component={UserProfileScreen}
+        options={{
+          animation: 'slide_from_right',
+        }}
+      />
+      <Stack.Screen
+        name="FindFriends"
+        component={FindFriendsScreen}
+        options={{
+          animation: 'slide_from_right',
+        }}
+      />
+      <Stack.Screen
+        name="ChallengeDetail"
+        component={ChallengeDetailScreen}
+        options={{
+          animation: 'slide_from_right',
+        }}
+      />
+      <Stack.Screen
+        name="WeeklyLeaderboard"
+        component={WeeklyLeaderboardScreen}
         options={{
           animation: 'slide_from_right',
         }}

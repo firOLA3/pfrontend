@@ -718,3 +718,105 @@ export const ChevronDownIcon: React.FC<IconProps> = ({ size = 20, color = '#5C5C
   </Svg>
 );
 
+// 46. Community Tab Icon (Figma iconoir:community #2430:761)
+export const CommunityTabIcon: React.FC<IconProps> = ({ size = 24, color = '#666666', style }) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" style={style}>
+    <Circle cx="9" cy="7.5" r="3" stroke={color} strokeWidth="1.8" />
+    <Path
+      d="M3.5 18.5C3.5 15.6 5.9 13.5 9 13.5C12.1 13.5 14.5 15.6 14.5 18.5"
+      stroke={color}
+      strokeWidth="1.8"
+      strokeLinecap="round"
+    />
+    <Circle cx="16.5" cy="9" r="2.2" stroke={color} strokeWidth="1.7" />
+    <Path
+      d="M15.8 14C18.2 14.2 20.5 15.8 20.5 18.5"
+      stroke={color}
+      strokeWidth="1.7"
+      strokeLinecap="round"
+    />
+  </Svg>
+);
+
+// 47. Heart Like Icon (Community posts & comments)
+export const HeartIcon: React.FC<IconProps & { filled?: boolean }> = ({
+  size = 18,
+  color = '#5C5C5C',
+  filled = false,
+  style,
+}) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" style={style}>
+    <Path
+      d="M12 20.5C12 20.5 3.5 15.1 3.5 9.1C3.5 6.2 5.8 4 8.6 4C10.3 4 11.4 4.8 12 5.9C12.6 4.8 13.7 4 15.4 4C18.2 4 20.5 6.2 20.5 9.1C20.5 15.1 12 20.5 12 20.5Z"
+      fill={filled ? color : 'none'}
+      stroke={color}
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </Svg>
+);
+
+// 48. Comment Bubble Icon
+export const CommentIcon: React.FC<IconProps> = ({ size = 18, color = '#5C5C5C', style }) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" style={style}>
+    <Path
+      d="M20 12C20 16.4 16.4 19.5 12 19.5C10.5 19.5 9.1 19.1 7.9 18.5L4 19.8L5.2 16.1C4.4 14.9 4 13.5 4 12C4 7.6 7.6 4.5 12 4.5C16.4 4.5 20 7.6 20 12Z"
+      stroke={color}
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </Svg>
+);
+
+// 49. More Dots Icon (Post & profile menu)
+export const MoreDotsIcon: React.FC<IconProps> = ({ size = 20, color = '#5C5C5C', style }) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" style={style}>
+    <Circle cx="5" cy="12" r="1.8" fill={color} />
+    <Circle cx="12" cy="12" r="1.8" fill={color} />
+    <Circle cx="19" cy="12" r="1.8" fill={color} />
+  </Svg>
+);
+
+// 50. Plus Compose Icon
+export const PlusIcon: React.FC<IconProps> = ({ size = 22, color = '#FFFFFF', style }) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" style={style}>
+    <Path d="M12 5V19M5 12H19" stroke={color} strokeWidth="2.2" strokeLinecap="round" />
+  </Svg>
+);
+
+// 51. Send Paper Plane Icon (Comments composer)
+export const SendIcon: React.FC<IconProps> = ({ size = 18, color = '#FFFFFF', style }) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" style={style}>
+    <Path
+      d="M21 3L10 14M21 3L14 21L10 14M21 3L3 10L10 14"
+      stroke={color}
+      strokeWidth="1.9"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </Svg>
+);
+
+// 52. Eye Off / Hide Icon
+export const EyeOffIcon: React.FC<IconProps> = ({ size = 20, color = '#111111', style }) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" style={style}>
+    <Path
+      d="M3 3L21 21M10.58 10.58C10.21 10.95 10 11.46 10 12C10 13.1 10.9 14 12 14C12.54 14 13.05 13.79 13.42 13.42M9.88 5.09C10.56 4.87 11.27 4.75 12 4.75C16.5 4.75 20.1 8.1 21.5 12C20.9 13.7 19.9 15.2 18.6 16.4M6.6 6.6C4.6 8 3.1 9.9 2.5 12C3.9 15.9 7.5 19.25 12 19.25C13.9 19.25 15.6 18.7 17.1 17.75"
+      stroke={color}
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </Svg>
+);
+
+// 53. Block Circle Slash Icon
+export const BlockIcon: React.FC<IconProps> = ({ size = 20, color = '#FE2E31', style }) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" style={style}>
+    <Circle cx="12" cy="12" r="9" stroke={color} strokeWidth="1.8" />
+    <Path d="M6.5 6.5L17.5 17.5" stroke={color} strokeWidth="1.8" strokeLinecap="round" />
+  </Svg>
+);
+

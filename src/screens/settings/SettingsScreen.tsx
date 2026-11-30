@@ -16,49 +16,21 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../../types/navigation.types';
 import { useAuth } from '../../context/AuthContext';
+import { useAppPreferences } from '../../context/PreferencesContext';
 import { userService } from '../../services/user.service';
+import { ScreenHeader } from '../../components/common/ScreenHeader';
 import { ArrowRightIcon, CloseIcon } from '../../components/icons';
 import { exportAndShareUserData } from '../../utils/dataExport';
-import { colors, spacing } from '../../theme';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Settings'>;
 
 export const SettingsScreen: React.FC<Props> = ({ navigation }) => {
   const { user, updateUser, logout, deleteAccount } = useAuth();
+  const { themeColors, languageLabel, appearanceLabel, t } = useAppPreferences();
 
-  const [workoutReminders, setWorkoutReminders] = useState<boolean>(
-    user?.notificationSettings?.workoutReminders ?? true
-  );
-  const [streakAlerts, setStreakAlerts] = useState<boolean>(
-    user?.notificationSettings?.streakAlerts ?? true
-  );
-  const [challengeUpdates, setChallengeUpdates] = useState<boolean>(
-    user?.notificationSettings?.communityUpdates ?? false
-  );
   const [units, setUnits] = useState<'metric' | 'imperial'>(
     user?.onboarding?.units ?? 'metric'
   );
-
-  const handleToggleNotification = async (
-    key: 'workoutReminders' | 'streakAlerts' | 'communityUpdates',
-    val: boolean
-  ) => {
-    if (key === 'workoutReminders') setWorkoutReminders(val);
-    if (key === 'streakAlerts') setStreakAlerts(val);
-    if (key === 'communityUpdates') setChallengeUpdates(val);
-
-    try {
-      const nextSettings = {
-        workoutReminders: key === 'workoutReminders' ? val : workoutReminders,
-        streakAlerts: key === 'streakAlerts' ? val : streakAlerts,
-        communityUpdates: key === 'communityUpdates' ? val : challengeUpdates,
-      };
-      const res = await userService.updateNotificationSettings(nextSettings);
-      if (res.success && res.data) {
-        updateUser({ notificationSettings: res.data });
-      }
-    } catch {}
-  };
 
   const handleToggleUnits = async () => {
     const nextUnits = units === 'metric' ? 'imperial' : 'metric';
@@ -127,99 +99,85 @@ export const SettingsScreen: React.FC<Props> = ({ navigation }) => {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
-      {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity
-          style={styles.backButton}
-          onPress={() => {
-            if (navigation.canGoBack()) {
-              navigation.goBack();
-            } else {
-              navigation.navigate('Main');
-            }
-          }}
-          activeOpacity={0.7}
-        >
-          <View style={{ transform: [{ rotate: '180deg' }] }}>
-            <ArrowRightIcon size={20} color="#111111" />
-          </View>
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Settings</Text>
-        <View style={{ width: 36 }} />
-      </View>
+    <SafeAreaView style={[styles.container, { backgroundColor: themeColors.background }]}>
+      <ScreenHeader title={t('settingsTitle')} />
 
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        {/* Section 1: Notifications (Figma #2420:1006) */}
+        {/* Section 1: App Settings Hub (Figma #2420:935) */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Notifications</Text>
+          <Text style={[styles.sectionTitle, { color: themeColors.textMuted }]}>
+            {t('preferences')}
+          </Text>
 
-          <View style={styles.card}>
-            {/* Row 1 */}
-            <View style={styles.toggleRow}>
-              <View style={styles.toggleTextCol}>
-                <Text style={styles.rowTitle}>Workout reminders</Text>
-                <Text style={styles.rowSubtitle}>Before your scheduled workouts</Text>
+          <View
+            style={[
+              styles.card,
+              { backgroundColor: themeColors.surface, borderColor: themeColors.border },
+            ]}
+          >
+            <TouchableOpacity
+              style={styles.actionRow}
+              onPress={() => navigation.navigate('NotificationSettings')}
+              activeOpacity={0.7}
+            >
+              <Text style={[styles.rowTitle, { color: themeColors.textHeading }]}>
+                {t('notificationsTitle')}
+              </Text>
+              <ArrowRightIcon size={18} color={themeColors.textMuted} />
+            </TouchableOpacity>
+
+            <View style={[styles.divider, { backgroundColor: themeColors.border }]} />
+
+            <TouchableOpacity
+              style={styles.actionRow}
+              onPress={() => navigation.navigate('LanguageSettings')}
+              activeOpacity={0.7}
+            >
+              <Text style={[styles.rowTitle, { color: themeColors.textHeading }]}>
+                {t('languageTitle')}
+              </Text>
+              <View style={styles.rowValueGroup}>
+                <Text style={[styles.rowValueText, { color: themeColors.textMuted }]}>
+                  {languageLabel}
+                </Text>
+                <ArrowRightIcon size={18} color={themeColors.textMuted} />
               </View>
-              <Switch
-                value={workoutReminders}
-                onValueChange={(val) => handleToggleNotification('workoutReminders', val)}
-                trackColor={{ false: '#E0E0E0', true: '#FE2E31' }}
-                thumbColor="#FFFFFF"
-              />
-            </View>
+            </TouchableOpacity>
 
-            <View style={styles.divider} />
+            <View style={[styles.divider, { backgroundColor: themeColors.border }]} />
 
-            {/* Row 2 */}
-            <View style={styles.toggleRow}>
-              <View style={styles.toggleTextCol}>
-                <Text style={styles.rowTitle}>Streak alerts</Text>
-                <Text style={styles.rowSubtitle}>Daily reminders to protect your streak</Text>
+            <TouchableOpacity
+              style={styles.actionRow}
+              onPress={() => navigation.navigate('AppearanceSettings')}
+              activeOpacity={0.7}
+            >
+              <Text style={[styles.rowTitle, { color: themeColors.textHeading }]}>
+                {t('appearanceTitle')}
+              </Text>
+              <View style={styles.rowValueGroup}>
+                <Text style={[styles.rowValueText, { color: themeColors.textMuted }]}>
+                  {appearanceLabel}
+                </Text>
+                <ArrowRightIcon size={18} color={themeColors.textMuted} />
               </View>
-              <Switch
-                value={streakAlerts}
-                onValueChange={(val) => handleToggleNotification('streakAlerts', val)}
-                trackColor={{ false: '#E0E0E0', true: '#FE2E31' }}
-                thumbColor="#FFFFFF"
-              />
-            </View>
+            </TouchableOpacity>
 
-            <View style={styles.divider} />
+            <View style={[styles.divider, { backgroundColor: themeColors.border }]} />
 
-            {/* Row 3 */}
             <View style={styles.toggleRow}>
               <View style={styles.toggleTextCol}>
-                <Text style={styles.rowTitle}>Community challenges</Text>
-                <Text style={styles.rowSubtitle}>Updates on new challenges & milestones</Text>
-              </View>
-              <Switch
-                value={challengeUpdates}
-                onValueChange={(val) => handleToggleNotification('communityUpdates', val)}
-                trackColor={{ false: '#E0E0E0', true: '#FE2E31' }}
-                thumbColor="#FFFFFF"
-              />
-            </View>
-          </View>
-        </View>
-
-        {/* Section 2: Units & Preferences */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Preferences</Text>
-
-          <View style={styles.card}>
-            <View style={styles.toggleRow}>
-              <View style={styles.toggleTextCol}>
-                <Text style={styles.rowTitle}>Measurement Units</Text>
-                <Text style={styles.rowSubtitle}>
+                <Text style={[styles.rowTitle, { color: themeColors.textHeading }]}>
+                  Measurement Units
+                </Text>
+                <Text style={[styles.rowSubtitle, { color: themeColors.textMuted }]}>
                   {units === 'metric' ? 'Metric (kg, cm)' : 'Imperial (lbs, in)'}
                 </Text>
               </View>
               <TouchableOpacity
-                style={styles.unitToggleBtn}
+                style={[styles.unitToggleBtn, { backgroundColor: themeColors.primarySoft }]}
                 onPress={handleToggleUnits}
                 activeOpacity={0.8}
               >
@@ -231,34 +189,43 @@ export const SettingsScreen: React.FC<Props> = ({ navigation }) => {
           </View>
         </View>
 
-        {/* Section 3: Account Actions */}
+        {/* Section 2: Account Actions */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Account</Text>
+          <Text style={[styles.sectionTitle, { color: themeColors.textMuted }]}>
+            {t('account')}
+          </Text>
 
-          <View style={styles.card}>
+          <View
+            style={[
+              styles.card,
+              { backgroundColor: themeColors.surface, borderColor: themeColors.border },
+            ]}
+          >
             <TouchableOpacity
               style={styles.actionRow}
               onPress={() => navigation.navigate('EditProfile')}
               activeOpacity={0.7}
             >
-              <Text style={styles.rowTitle}>Edit Profile Information</Text>
-              <ArrowRightIcon size={18} color="#999999" />
+              <Text style={[styles.rowTitle, { color: themeColors.textHeading }]}>
+                Edit Profile Information
+              </Text>
+              <ArrowRightIcon size={18} color={themeColors.textMuted} />
             </TouchableOpacity>
 
-            <View style={styles.divider} />
+            <View style={[styles.divider, { backgroundColor: themeColors.border }]} />
 
             <TouchableOpacity
               style={styles.actionRow}
               onPress={() => navigation.navigate(hasPremium ? 'Subscription' : 'Premium')}
               activeOpacity={0.7}
             >
-              <Text style={styles.rowTitle}>
+              <Text style={[styles.rowTitle, { color: themeColors.textHeading }]}>
                 {hasPremium ? 'Manage Subscription' : 'PulseFit Premium'}
               </Text>
-              <ArrowRightIcon size={18} color="#999999" />
+              <ArrowRightIcon size={18} color={themeColors.textMuted} />
             </TouchableOpacity>
 
-            <View style={styles.divider} />
+            <View style={[styles.divider, { backgroundColor: themeColors.border }]} />
 
             <TouchableOpacity
               style={styles.actionRow}
@@ -266,17 +233,17 @@ export const SettingsScreen: React.FC<Props> = ({ navigation }) => {
               disabled={isExportingData}
               activeOpacity={0.7}
             >
-              <Text style={styles.rowTitle}>
+              <Text style={[styles.rowTitle, { color: themeColors.textHeading }]}>
                 {isExportingData ? 'Preparing Your Data...' : 'Download My Data'}
               </Text>
               {isExportingData ? (
                 <ActivityIndicator size="small" color="#FE2E31" />
               ) : (
-                <ArrowRightIcon size={18} color="#999999" />
+                <ArrowRightIcon size={18} color={themeColors.textMuted} />
               )}
             </TouchableOpacity>
 
-            <View style={styles.divider} />
+            <View style={[styles.divider, { backgroundColor: themeColors.border }]} />
 
             <TouchableOpacity
               style={styles.actionRow}
@@ -291,9 +258,12 @@ export const SettingsScreen: React.FC<Props> = ({ navigation }) => {
 
         {/* Danger Zone: Delete Account (Figma #2420:1296) */}
         <View style={styles.section}>
-          <Text style={[styles.sectionTitle, { color: '#D32F2F' }]}>Danger Zone</Text>
+          <Text style={[styles.sectionTitle, { color: '#D32F2F' }]}>{t('dangerZone')}</Text>
           <TouchableOpacity
-            style={styles.deleteCardBtn}
+            style={[
+              styles.deleteCardBtn,
+              { backgroundColor: themeColors.primarySoft, borderColor: themeColors.primaryBorder },
+            ]}
             onPress={() => {
               setDeleteInputText('');
               setDeleteModalVisible(true);
@@ -301,7 +271,7 @@ export const SettingsScreen: React.FC<Props> = ({ navigation }) => {
             activeOpacity={0.8}
           >
             <Text style={styles.deleteCardBtnText}>Delete Account</Text>
-            <Text style={styles.deleteCardBtnSub}>
+            <Text style={[styles.deleteCardBtnSub, { color: themeColors.textMuted }]}>
               Permanently remove your profile and all workout history
             </Text>
           </TouchableOpacity>
@@ -315,25 +285,27 @@ export const SettingsScreen: React.FC<Props> = ({ navigation }) => {
         animationType="fade"
         onRequestClose={() => setDeleteModalVisible(false)}
       >
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
+        <View style={[styles.modalOverlay, { backgroundColor: themeColors.overlay }]}>
+          <View style={[styles.modalContent, { backgroundColor: themeColors.surface }]}>
             {/* Close Button */}
             <TouchableOpacity
-              style={styles.modalCloseBtn}
+              style={[styles.modalCloseBtn, { backgroundColor: themeColors.surfaceSecondary }]}
               onPress={() => setDeleteModalVisible(false)}
               activeOpacity={0.7}
             >
-              <CloseIcon size={20} color="#111111" />
+              <CloseIcon size={20} color={themeColors.textHeading} />
             </TouchableOpacity>
 
             {/* Red Warning Circle */}
-            <View style={styles.warningCircle}>
+            <View style={[styles.warningCircle, { backgroundColor: themeColors.primarySoft }]}>
               <Text style={styles.warningExclamation}>!</Text>
             </View>
 
             {/* Modal Title & Body (Figma #2420:1329) */}
-            <Text style={styles.modalTitle}>Delete your account?</Text>
-            <Text style={styles.modalDescription}>
+            <Text style={[styles.modalTitle, { color: themeColors.textHeading }]}>
+              Delete your account?
+            </Text>
+            <Text style={[styles.modalDescription, { color: themeColors.textSecondary }]}>
               This permanently removes your profile, workout history, streaks, badges and posts.
               You cannot undo this action.
             </Text>
@@ -350,13 +322,22 @@ export const SettingsScreen: React.FC<Props> = ({ navigation }) => {
             </TouchableOpacity>
 
             {/* Input Label (Figma #2420:1337) */}
-            <Text style={styles.confirmLabel}>Type DELETE to confirm</Text>
+            <Text style={[styles.confirmLabel, { color: themeColors.textHeading }]}>
+              Type DELETE to confirm
+            </Text>
             <TextInput
-              style={styles.confirmInput}
+              style={[
+                styles.confirmInput,
+                {
+                  backgroundColor: themeColors.background,
+                  borderColor: themeColors.border,
+                  color: themeColors.textHeading,
+                },
+              ]}
               value={deleteInputText}
               onChangeText={setDeleteInputText}
               placeholder="DELETE"
-              placeholderTextColor="#AAAAAA"
+              placeholderTextColor={themeColors.textMuted}
               autoCapitalize="characters"
               autoCorrect={false}
             />
@@ -563,6 +544,15 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     lineHeight: 18,
     marginBottom: 14,
+  },
+  rowValueGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  rowValueText: {
+    fontSize: 14,
+    fontWeight: '500',
   },
   downloadDataLinkBtn: {
     marginBottom: 18,

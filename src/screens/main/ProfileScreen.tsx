@@ -15,6 +15,7 @@ import { CompositeScreenProps } from '@react-navigation/native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { MainTabParamList, RootStackParamList } from '../../types/navigation.types';
 import { useAuth } from '../../context/AuthContext';
+import { useAppPreferences } from '../../context/PreferencesContext';
 import { colors, spacing } from '../../theme';
 import { UserAvatar } from '../../components/common/UserAvatar';
 import { ArrowRightIcon } from '../../components/icons';
@@ -27,6 +28,7 @@ type Props = CompositeScreenProps<
 
 export const ProfileScreen: React.FC<Props> = ({ navigation }) => {
   const { user, logout, deleteAccount } = useAuth();
+  const { themeColors, languageLabel, appearanceLabel, t } = useAppPreferences();
 
   const [logoutModalVisible, setLogoutModalVisible] = useState(false);
   const [deleteModalVisible, setDeleteModalVisible] = useState(false);
@@ -77,40 +79,69 @@ export const ProfileScreen: React.FC<Props> = ({ navigation }) => {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={[styles.container, { backgroundColor: themeColors.background }]}>
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        <Text style={styles.title}>Profile</Text>
+        <Text style={[styles.title, { color: themeColors.textPrimary }]}>{t('profileTitle')}</Text>
 
         {/* User Card */}
         <TouchableOpacity
-          style={styles.userCard}
+          style={[
+            styles.userCard,
+            { backgroundColor: themeColors.surface, borderColor: themeColors.border },
+          ]}
           activeOpacity={0.8}
           onPress={() => navigation.navigate('EditProfile')}
         >
           <UserAvatar avatarUrl={user?.avatarUrl} name={user?.name} size={60} variant="primary" />
           <View style={styles.userInfo}>
-            <Text style={styles.userName}>{user?.name || 'PulseFit Member'}</Text>
-            <Text style={styles.userEmail}>{user?.email}</Text>
-            <View style={[styles.levelBadge, hasPremium && styles.premiumBadge]}>
-              <Text style={[styles.levelBadgeText, hasPremium && styles.premiumBadgeText]}>
+            <Text style={[styles.userName, { color: themeColors.textPrimary }]}>
+              {user?.name || 'PulseFit Member'}
+            </Text>
+            <Text style={[styles.userEmail, { color: themeColors.textSecondary }]}>
+              {user?.email}
+            </Text>
+            <View
+              style={[
+                styles.levelBadge,
+                { backgroundColor: themeColors.surfaceSecondary },
+                hasPremium && {
+                  backgroundColor: themeColors.primarySoft,
+                  borderWidth: 1,
+                  borderColor: themeColors.primaryBorder,
+                },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.levelBadgeText,
+                  { color: themeColors.textDark },
+                  hasPremium && styles.premiumBadgeText,
+                ]}
+              >
                 Level {user?.level || 1} · {tierLabel}
               </Text>
             </View>
           </View>
-          <ArrowRightIcon size={20} color={colors.textMuted} />
+          <ArrowRightIcon size={20} color={themeColors.textMuted} />
         </TouchableOpacity>
 
         {/* Membership / Subscription Card */}
         <TouchableOpacity
-          style={styles.membershipBanner}
+          style={[
+            styles.membershipBanner,
+            {
+              backgroundColor: themeColors.primarySoft,
+              borderColor: themeColors.primaryBorder,
+            },
+          ]}
           activeOpacity={0.85}
           onPress={() => navigation.navigate(hasPremium ? 'Subscription' : 'Premium')}
         >
           <View style={{ flex: 1, gap: 2 }}>
-            <Text style={styles.membershipTitle}>
+            <Text style={[styles.membershipTitle, { color: themeColors.textHeading }]}>
               {hasPremium ? 'PulseFit Premium' : 'Upgrade to PulseFit Premium'}
             </Text>
-            <Text style={styles.membershipSub}>
+            <Text style={[styles.membershipSub, { color: themeColors.textMuted }]}>
               {hasPremium
                 ? 'Manage plan, billing cycle, or restore purchases'
                 : 'Start your 7-day free trial — adaptive plans & offline mode'}
@@ -120,16 +151,25 @@ export const ProfileScreen: React.FC<Props> = ({ navigation }) => {
         </TouchableOpacity>
 
         {/* Settings & Menu List */}
-        <View style={styles.menuSection}>
-          <Text style={styles.sectionHeading}>Preferences</Text>
+        <View
+          style={[
+            styles.menuSection,
+            { backgroundColor: themeColors.surface, borderColor: themeColors.border },
+          ]}
+        >
+          <Text style={[styles.sectionHeading, { color: themeColors.textMuted }]}>
+            {t('preferences')}
+          </Text>
 
           <TouchableOpacity
             style={styles.menuItem}
             activeOpacity={0.7}
-            onPress={() => navigation.navigate('Settings')}
+            onPress={() => navigation.navigate('NotificationSettings')}
           >
-            <Text style={styles.menuItemLabel}>Notifications & Reminders</Text>
-            <ArrowRightIcon size={18} color={colors.textMuted} />
+            <Text style={[styles.menuItemLabel, { color: themeColors.textPrimary }]}>
+              {t('notificationsTitle')}
+            </Text>
+            <ArrowRightIcon size={18} color={themeColors.textMuted} />
           </TouchableOpacity>
 
           <TouchableOpacity
@@ -137,32 +177,65 @@ export const ProfileScreen: React.FC<Props> = ({ navigation }) => {
             activeOpacity={0.7}
             onPress={() => navigation.navigate('ConnectedDevices')}
           >
-            <Text style={styles.menuItemLabel}>Connected Devices (Apple Health)</Text>
-            <ArrowRightIcon size={18} color={colors.textMuted} />
+            <Text style={[styles.menuItemLabel, { color: themeColors.textPrimary }]}>
+              Connected Devices
+            </Text>
+            <ArrowRightIcon size={18} color={themeColors.textMuted} />
           </TouchableOpacity>
 
           <TouchableOpacity
             style={styles.menuItem}
             activeOpacity={0.7}
-            onPress={() =>
-              Alert.alert('Appearance', 'PulseFit uses modern Light mode by default.')
-            }
+            onPress={() => navigation.navigate('LanguageSettings')}
           >
-            <Text style={styles.menuItemLabel}>Appearance (Light Mode)</Text>
-            <ArrowRightIcon size={18} color={colors.textMuted} />
+            <Text style={[styles.menuItemLabel, { color: themeColors.textPrimary }]}>
+              {t('languageTitle')} ({languageLabel})
+            </Text>
+            <ArrowRightIcon size={18} color={themeColors.textMuted} />
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.menuItem}
+            activeOpacity={0.7}
+            onPress={() => navigation.navigate('AppearanceSettings')}
+          >
+            <Text style={[styles.menuItemLabel, { color: themeColors.textPrimary }]}>
+              {t('appearanceTitle')} ({appearanceLabel})
+            </Text>
+            <ArrowRightIcon size={18} color={themeColors.textMuted} />
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.menuItem}
+            activeOpacity={0.7}
+            onPress={() => navigation.navigate('Settings')}
+          >
+            <Text style={[styles.menuItemLabel, { color: themeColors.textPrimary }]}>
+              {t('settingsTitle')} & Data Export
+            </Text>
+            <ArrowRightIcon size={18} color={themeColors.textMuted} />
           </TouchableOpacity>
         </View>
 
-        <View style={styles.menuSection}>
-          <Text style={styles.sectionHeading}>Support & Legal</Text>
+        <View
+          style={[
+            styles.menuSection,
+            { backgroundColor: themeColors.surface, borderColor: themeColors.border },
+          ]}
+        >
+          <Text style={[styles.sectionHeading, { color: themeColors.textMuted }]}>
+            Support & Legal
+          </Text>
 
           <TouchableOpacity
             style={styles.menuItem}
             activeOpacity={0.7}
             onPress={() => navigation.navigate('HelpSupport')}
           >
-            <Text style={styles.menuItemLabel}>Help & Support</Text>
-            <ArrowRightIcon size={18} color={colors.textMuted} />
+            <Text style={[styles.menuItemLabel, { color: themeColors.textPrimary }]}>
+              Help & Support
+            </Text>
+            <ArrowRightIcon size={18} color={themeColors.textMuted} />
           </TouchableOpacity>
 
           <TouchableOpacity
@@ -170,8 +243,10 @@ export const ProfileScreen: React.FC<Props> = ({ navigation }) => {
             activeOpacity={0.7}
             onPress={() => navigation.navigate('About')}
           >
-            <Text style={styles.menuItemLabel}>About PulseFit</Text>
-            <ArrowRightIcon size={18} color={colors.textMuted} />
+            <Text style={[styles.menuItemLabel, { color: themeColors.textPrimary }]}>
+              About PulseFit
+            </Text>
+            <ArrowRightIcon size={18} color={themeColors.textMuted} />
           </TouchableOpacity>
 
           <TouchableOpacity
@@ -179,8 +254,10 @@ export const ProfileScreen: React.FC<Props> = ({ navigation }) => {
             activeOpacity={0.7}
             onPress={() => navigation.navigate('RateApp')}
           >
-            <Text style={styles.menuItemLabel}>Rate PulseFit</Text>
-            <ArrowRightIcon size={18} color={colors.textMuted} />
+            <Text style={[styles.menuItemLabel, { color: themeColors.textPrimary }]}>
+              Rate PulseFit
+            </Text>
+            <ArrowRightIcon size={18} color={themeColors.textMuted} />
           </TouchableOpacity>
 
           <TouchableOpacity
@@ -188,8 +265,10 @@ export const ProfileScreen: React.FC<Props> = ({ navigation }) => {
             activeOpacity={0.7}
             onPress={() => navigation.navigate('TermsOfService')}
           >
-            <Text style={styles.menuItemLabel}>Terms of Service</Text>
-            <ArrowRightIcon size={18} color={colors.textMuted} />
+            <Text style={[styles.menuItemLabel, { color: themeColors.textPrimary }]}>
+              Terms of Service
+            </Text>
+            <ArrowRightIcon size={18} color={themeColors.textMuted} />
           </TouchableOpacity>
 
           <TouchableOpacity
@@ -197,8 +276,10 @@ export const ProfileScreen: React.FC<Props> = ({ navigation }) => {
             activeOpacity={0.7}
             onPress={() => navigation.navigate('PrivacyPolicy')}
           >
-            <Text style={styles.menuItemLabel}>Privacy Policy</Text>
-            <ArrowRightIcon size={18} color={colors.textMuted} />
+            <Text style={[styles.menuItemLabel, { color: themeColors.textPrimary }]}>
+              Privacy Policy
+            </Text>
+            <ArrowRightIcon size={18} color={themeColors.textMuted} />
           </TouchableOpacity>
 
           <TouchableOpacity
@@ -206,19 +287,26 @@ export const ProfileScreen: React.FC<Props> = ({ navigation }) => {
             activeOpacity={0.7}
             onPress={() => navigation.navigate('HealthDataNotice')}
           >
-            <Text style={styles.menuItemLabel}>Health Data Notice</Text>
-            <ArrowRightIcon size={18} color={colors.textMuted} />
+            <Text style={[styles.menuItemLabel, { color: themeColors.textPrimary }]}>
+              Health Data Notice
+            </Text>
+            <ArrowRightIcon size={18} color={themeColors.textMuted} />
           </TouchableOpacity>
         </View>
 
         {/* Danger Zone */}
-        <View style={styles.menuSection}>
+        <View
+          style={[
+            styles.menuSection,
+            { backgroundColor: themeColors.surface, borderColor: themeColors.border },
+          ]}
+        >
           <TouchableOpacity
             style={styles.menuItem}
             onPress={() => setLogoutModalVisible(true)}
           >
-            <Text style={[styles.menuItemLabel, { color: colors.textPrimary }]}>Log Out</Text>
-            <ArrowRightIcon size={18} color={colors.textMuted} />
+            <Text style={[styles.menuItemLabel, { color: themeColors.textPrimary }]}>Log Out</Text>
+            <ArrowRightIcon size={18} color={themeColors.textMuted} />
           </TouchableOpacity>
 
           <TouchableOpacity

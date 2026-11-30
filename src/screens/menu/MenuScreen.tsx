@@ -6,12 +6,12 @@ import {
   ScrollView,
   TouchableOpacity,
   Alert,
-  Share,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../../types/navigation.types';
 import { useAuth } from '../../context/AuthContext';
+import { useAppPreferences } from '../../context/PreferencesContext';
 import { UserAvatar } from '../../components/common/UserAvatar';
 import {
   CloseIcon,
@@ -35,9 +35,14 @@ type Props = NativeStackScreenProps<RootStackParamList, 'Menu'>;
 
 export const MenuScreen: React.FC<Props> = ({ navigation }) => {
   const { user, logout } = useAuth();
+  const { themeColors, t } = useAppPreferences();
 
-  const displayName = user?.name || 'Kaysolo';
-  const username = user?.username ? user.username.replace(/^@/, '') : (user?.name ? user.name.toLowerCase().replace(/\s+/g, '') : 'kaysolo58');
+  const displayName = user?.name || 'PulseFit Member';
+  const username = user?.username
+    ? user.username.replace(/^@/, '')
+    : user?.name
+      ? user.name.toLowerCase().replace(/\s+/g, '')
+      : 'member';
   const streakDays = user?.stats?.streakDays || 0;
   const userLevel = user?.level || 1;
   const unlockedBadgesCount = user?.unlockedBadges?.length || 0;
@@ -80,12 +85,14 @@ export const MenuScreen: React.FC<Props> = ({ navigation }) => {
       case 'connected-devices':
         navigation.navigate('ConnectedDevices');
         break;
+      case 'challenges':
+        navigation.navigate('Main', {
+          screen: 'Community',
+          params: { initialSubTab: 'challenges' },
+        });
+        break;
       case 'invite-friends':
-        Share.share({
-          title: 'Join me on PulseFit',
-          message:
-            'Train smarter with PulseFit! Personalized workouts, daily streaks, and guided progression.',
-        }).catch(() => {});
+        navigation.navigate('FindFriends');
         break;
       case 'help':
         navigation.navigate('HelpSupport');
@@ -109,10 +116,12 @@ export const MenuScreen: React.FC<Props> = ({ navigation }) => {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={[styles.container, { backgroundColor: themeColors.background }]}>
       {/* Top Header with Close Button */}
       <View style={styles.header}>
-        <Text style={styles.menuHeaderTitle}>Menu</Text>
+        <Text style={[styles.menuHeaderTitle, { color: themeColors.textHeading }]}>
+          {t('menuTitle')}
+        </Text>
         <TouchableOpacity
           style={styles.closeButton}
           onPress={() => {
@@ -124,7 +133,7 @@ export const MenuScreen: React.FC<Props> = ({ navigation }) => {
           }}
           activeOpacity={0.7}
         >
-          <CloseIcon size={24} color="#111111" />
+          <CloseIcon size={24} color={themeColors.textHeading} />
         </TouchableOpacity>
       </View>
 
@@ -134,7 +143,10 @@ export const MenuScreen: React.FC<Props> = ({ navigation }) => {
       >
         {/* User Profile Card (Figma #2425:1241) */}
         <TouchableOpacity
-          style={styles.profileCard}
+          style={[
+            styles.profileCard,
+            { backgroundColor: themeColors.surface, borderColor: themeColors.border },
+          ]}
           activeOpacity={0.8}
           onPress={() => {
             navigation.navigate('EditProfile');
@@ -152,8 +164,10 @@ export const MenuScreen: React.FC<Props> = ({ navigation }) => {
 
           {/* User Details */}
           <View style={styles.profileInfo}>
-            <Text style={styles.profileName}>{displayName}</Text>
-            <Text style={styles.profileHandle}>
+            <Text style={[styles.profileName, { color: themeColors.textHeading }]}>
+              {displayName}
+            </Text>
+            <Text style={[styles.profileHandle, { color: themeColors.textSecondary }]}>
               @{username} · Level {userLevel}
             </Text>
             <View style={styles.streakBadge}>
@@ -175,8 +189,8 @@ export const MenuScreen: React.FC<Props> = ({ navigation }) => {
             onPress={() => handleItemPress('plan')}
           >
             <View style={styles.menuItemLeft}>
-              <PlanIcon size={22} color="#111111" />
-              <Text style={styles.menuItemText}>My plan</Text>
+              <PlanIcon size={22} color={themeColors.textHeading} />
+              <Text style={[styles.menuItemText, { color: themeColors.textHeading }]}>My plan</Text>
             </View>
           </TouchableOpacity>
 
@@ -186,8 +200,8 @@ export const MenuScreen: React.FC<Props> = ({ navigation }) => {
             onPress={() => handleItemPress('saved')}
           >
             <View style={styles.menuItemLeft}>
-              <BookmarkIcon size={22} color="#111111" />
-              <Text style={styles.menuItemText}>Saved workouts</Text>
+              <BookmarkIcon size={22} color={themeColors.textHeading} />
+              <Text style={[styles.menuItemText, { color: themeColors.textHeading }]}>Saved workouts</Text>
             </View>
           </TouchableOpacity>
 
@@ -197,10 +211,10 @@ export const MenuScreen: React.FC<Props> = ({ navigation }) => {
             onPress={() => handleItemPress('achievements')}
           >
             <View style={styles.menuItemLeft}>
-              <TrophyMenuIcon size={22} color="#111111" />
-              <Text style={styles.menuItemText}>Achievements</Text>
+              <TrophyMenuIcon size={22} color={themeColors.textHeading} />
+              <Text style={[styles.menuItemText, { color: themeColors.textHeading }]}>Achievements</Text>
             </View>
-            <Text style={styles.badgeCountText}>
+            <Text style={[styles.badgeCountText, { color: themeColors.textMuted }]}>
               {unlockedBadgesCount > 0 ? `${unlockedBadgesCount} / 12 badges` : '12 badges'}
             </Text>
           </TouchableOpacity>
@@ -211,8 +225,8 @@ export const MenuScreen: React.FC<Props> = ({ navigation }) => {
             onPress={() => handleItemPress('challenges')}
           >
             <View style={styles.menuItemLeft}>
-              <FlagChallengeIcon size={22} color="#111111" />
-              <Text style={styles.menuItemText}>Challenges</Text>
+              <FlagChallengeIcon size={22} color={themeColors.textHeading} />
+              <Text style={[styles.menuItemText, { color: themeColors.textHeading }]}>Challenges</Text>
             </View>
           </TouchableOpacity>
 
@@ -222,8 +236,8 @@ export const MenuScreen: React.FC<Props> = ({ navigation }) => {
             onPress={() => handleItemPress('connected-devices')}
           >
             <View style={styles.menuItemLeft}>
-              <DevicesIcon size={22} color="#111111" />
-              <Text style={styles.menuItemText}>Connected devices</Text>
+              <DevicesIcon size={22} color={themeColors.textHeading} />
+              <Text style={[styles.menuItemText, { color: themeColors.textHeading }]}>Connected devices</Text>
             </View>
           </TouchableOpacity>
 
@@ -233,14 +247,14 @@ export const MenuScreen: React.FC<Props> = ({ navigation }) => {
             onPress={() => handleItemPress('invite-friends')}
           >
             <View style={styles.menuItemLeft}>
-              <InviteFriendsIcon size={22} color="#111111" />
-              <Text style={styles.menuItemText}>Invite friends</Text>
+              <InviteFriendsIcon size={22} color={themeColors.textHeading} />
+              <Text style={[styles.menuItemText, { color: themeColors.textHeading }]}>Invite friends</Text>
             </View>
           </TouchableOpacity>
         </View>
 
         {/* Divider (Figma #2425:1312) */}
-        <View style={styles.divider} />
+        <View style={[styles.divider, { backgroundColor: themeColors.border }]} />
 
         {/* Section 2: Preferences & Support (Figma #2425:1311) */}
         <View style={styles.menuSection}>
@@ -251,7 +265,7 @@ export const MenuScreen: React.FC<Props> = ({ navigation }) => {
           >
             <View style={styles.menuItemLeft}>
               <CrownIcon size={22} color="#FE2E31" />
-              <Text style={styles.menuItemText}>
+              <Text style={[styles.menuItemText, { color: themeColors.textHeading }]}>
                 {user?.subscription?.tier === 'premium' && user?.subscription?.status !== 'expired'
                   ? 'Subscription'
                   : 'Upgrade to Premium'}
@@ -272,8 +286,8 @@ export const MenuScreen: React.FC<Props> = ({ navigation }) => {
             onPress={() => handleItemPress('about')}
           >
             <View style={styles.menuItemLeft}>
-              <InfoCircleIcon size={22} color="#111111" />
-              <Text style={styles.menuItemText}>About</Text>
+              <InfoCircleIcon size={22} color={themeColors.textHeading} />
+              <Text style={[styles.menuItemText, { color: themeColors.textHeading }]}>About</Text>
             </View>
           </TouchableOpacity>
 
@@ -283,8 +297,10 @@ export const MenuScreen: React.FC<Props> = ({ navigation }) => {
             onPress={() => handleItemPress('settings')}
           >
             <View style={styles.menuItemLeft}>
-              <GearSettingsIcon size={22} color="#111111" />
-              <Text style={styles.menuItemText}>Settings</Text>
+              <GearSettingsIcon size={22} color={themeColors.textHeading} />
+              <Text style={[styles.menuItemText, { color: themeColors.textHeading }]}>
+                {t('settingsTitle')}
+              </Text>
             </View>
           </TouchableOpacity>
 
@@ -294,8 +310,10 @@ export const MenuScreen: React.FC<Props> = ({ navigation }) => {
             onPress={() => handleItemPress('help')}
           >
             <View style={styles.menuItemLeft}>
-              <HelpCircleIcon size={22} color="#111111" />
-              <Text style={styles.menuItemText}>Help and support</Text>
+              <HelpCircleIcon size={22} color={themeColors.textHeading} />
+              <Text style={[styles.menuItemText, { color: themeColors.textHeading }]}>
+                Help and support
+              </Text>
             </View>
           </TouchableOpacity>
 

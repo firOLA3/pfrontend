@@ -90,6 +90,16 @@ export const userService = {
     });
   },
 
+  async updatePreferences(
+    data: Partial<NonNullable<User['preferences']>>
+  ): Promise<{ success: boolean; message: string; data: User }> {
+    return apiRequest<{ success: boolean; message: string; data: User }>('/users/preferences', {
+      method: 'PUT',
+      body: data,
+      requiresAuth: true,
+    });
+  },
+
   async savePushToken(pushToken: string): Promise<{ success: boolean; message: string }> {
     return apiRequest<{ success: boolean; message: string }>('/users/push-token', {
       method: 'POST',
