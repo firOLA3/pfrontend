@@ -14,8 +14,10 @@ import { RootStackParamList } from '../../types/navigation.types';
 import { workoutService } from '../../services/workout.service';
 import { IProgram, IProgramWeek } from '../../types/workout.types';
 import { useAppPreferences } from '../../context/PreferencesContext';
+import { BackButton } from '../../components/common/BackButton';
+import { getMemoryCache, getPersistentCache, setCache } from '../../utils/cache.util';
 import { colors } from '../../theme';
-import { BackArrowIcon, ArrowRightIcon } from '../../components/icons';
+import { ArrowRightIcon } from '../../components/icons';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ProgramPreview'>;
 
@@ -23,23 +25,41 @@ export const ProgramPreviewScreen: React.FC<Props> = ({ route, navigation }) => 
   const { programSlug, programTitle } = route.params;
   const { themeColors } = useAppPreferences();
 
-  const [program, setProgram] = useState<IProgram | null>(null);
-  const [loading, setLoading] = useState<boolean>(true);
+  const cacheKey = `program_detail_${programSlug}`;
+  const initialProgram = getMemoryCache<IProgram>(cacheKey);
+  const [program, setProgram] = useState<IProgram | null>(() => initialProgram);
+  const [loading, setLoading] = useState<boolean>(!initialProgram);
   const [enrolling, setEnrolling] = useState<boolean>(false);
+
+  useEffect(() => {
+    let active = true;
+    getPersistentCache<IProgram>(cacheKey).then((cached) => {
+      if (active && cached) {
+        setProgram((prev) => prev || cached);
+        setLoading(false);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [cacheKey]);
 
   const fetchProgramDetails = useCallback(async () => {
     try {
-      setLoading(true);
+      if (!getMemoryCache(cacheKey)) {
+        setLoading(true);
+      }
       const res = await workoutService.getProgramBySlug(programSlug);
       if (res.success && res.data) {
         setProgram(res.data);
+        setCache(cacheKey, res.data);
       }
     } catch {
       // Quiet fallback
     } finally {
       setLoading(false);
     }
-  }, [programSlug]);
+  }, [cacheKey, programSlug]);
 
   useEffect(() => {
     fetchProgramDetails();
@@ -102,20 +122,7 @@ export const ProgramPreviewScreen: React.FC<Props> = ({ route, navigation }) => 
     >
       {/* Header (Figma #2341:580) */}
       <View style={[styles.header, { borderBottomColor: themeColors.border }]}>
-        <TouchableOpacity
-          style={styles.backButton}
-          onPress={() => {
-            if (navigation.canGoBack()) {
-              navigation.goBack();
-            } else {
-              navigation.navigate('Main');
-            }
-          }}
-          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-          activeOpacity={0.7}
-        >
-          <BackArrowIcon size={24} color={themeColors.textHeading} />
-        </TouchableOpacity>
+        <BackButton />
 
         <Text style={[styles.headerTitle, { color: themeColors.textHeading }]}>
           Program preview

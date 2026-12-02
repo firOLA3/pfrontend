@@ -14,10 +14,12 @@ import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../../types/navigation.types';
 import { workoutService } from '../../services/workout.service';
 import { useAppPreferences } from '../../context/PreferencesContext';
+import { BackButton } from '../../components/common/BackButton';
+import { SkeletonCardList } from '../../components/common/Motion';
 import { IWorkout } from '../../types/workout.types';
+import { getMemoryCache, getPersistentCache, setCache } from '../../utils/cache.util';
 import { colors } from '../../theme';
 import {
-  BackArrowIcon,
   BookmarkIcon,
   FlameIcon,
   TimeIcon,
@@ -27,16 +29,34 @@ type Props = NativeStackScreenProps<RootStackParamList, 'SavedWorkouts'>;
 
 export const SavedWorkoutsScreen: React.FC<Props> = ({ navigation }) => {
   const { themeColors, t } = useAppPreferences();
-  const [savedWorkouts, setSavedWorkouts] = useState<IWorkout[]>([]);
-  const [loading, setLoading] = useState<boolean>(true);
+  const initialSaved = getMemoryCache<IWorkout[]>('saved_workouts_list');
+  const [savedWorkouts, setSavedWorkouts] = useState<IWorkout[]>(() => initialSaved ?? []);
+  const [loading, setLoading] = useState<boolean>(!initialSaved);
   const [refreshing, setRefreshing] = useState<boolean>(false);
+
+  useEffect(() => {
+    let active = true;
+    getPersistentCache<IWorkout[]>('saved_workouts_list').then((cached) => {
+      if (active && cached) {
+        setSavedWorkouts((prev) => (prev.length > 0 ? prev : cached));
+        setLoading(false);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const fetchSavedWorkouts = useCallback(async () => {
     try {
-      setLoading(true);
+      if (!getMemoryCache('saved_workouts_list')) {
+        setLoading(true);
+      }
       const res = await workoutService.getSavedWorkouts();
       if (res.success && Array.isArray(res.data)) {
         setSavedWorkouts(res.data);
+        setCache('saved_workouts_list', res.data);
+        setCache('saved_workout_slugs', res.data.map((w) => w.slug));
       }
     } catch {
       // Quiet fallback
@@ -151,20 +171,7 @@ export const SavedWorkoutsScreen: React.FC<Props> = ({ navigation }) => {
     >
       {/* Header (Figma #2392:3911 & #2342:1274) */}
       <View style={[styles.header, { borderBottomColor: themeColors.border }]}>
-        <TouchableOpacity
-          style={styles.backButton}
-          onPress={() => {
-            if (navigation.canGoBack()) {
-              navigation.goBack();
-            } else {
-              navigation.navigate('Main');
-            }
-          }}
-          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-          activeOpacity={0.7}
-        >
-          <BackArrowIcon size={24} color={themeColors.textHeading} />
-        </TouchableOpacity>
+        <BackButton />
 
         <View style={styles.headerCenter}>
           <Text style={[styles.headerTitle, { color: themeColors.textHeading }]}>
@@ -179,8 +186,8 @@ export const SavedWorkoutsScreen: React.FC<Props> = ({ navigation }) => {
       </View>
 
       {loading && !refreshing ? (
-        <View style={styles.loaderCenter}>
-          <ActivityIndicator size="large" color={themeColors.primary} />
+        <View style={{ paddingTop: 12 }}>
+          <SkeletonCardList count={4} />
         </View>
       ) : (
         <FlatList

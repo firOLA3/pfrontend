@@ -14,22 +14,40 @@ import { RootStackParamList } from '../../types/navigation.types';
 import { notificationService } from '../../services/notification.service';
 import { useAppPreferences } from '../../context/PreferencesContext';
 import { INotification } from '../../types/notification.types';
-import { BackArrowIcon, NotificationCategoryBadge, BellIcon } from '../../components/icons';
+import { getMemoryCache, getPersistentCache, setCache } from '../../utils/cache.util';
+import { BackButton } from '../../components/common/BackButton';
+import { SkeletonCardList } from '../../components/common/Motion';
+import { NotificationCategoryBadge, BellIcon } from '../../components/icons';
 import { colors, spacing } from '../../theme';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Notifications'>;
 
 export const NotificationsScreen: React.FC<Props> = ({ navigation }) => {
   const { themeColors, t } = useAppPreferences();
-  const [notifications, setNotifications] = useState<INotification[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const initialNotifications = getMemoryCache<INotification[]>('notifications_list');
+  const [notifications, setNotifications] = useState<INotification[]>(() => initialNotifications ?? []);
+  const [isLoading, setIsLoading] = useState(!initialNotifications);
   const [isRefreshing, setIsRefreshing] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    getPersistentCache<INotification[]>('notifications_list').then((cached) => {
+      if (active && cached) {
+        setNotifications((prev) => (prev.length > 0 ? prev : cached));
+        setIsLoading(false);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const fetchNotifications = useCallback(async () => {
     try {
       const res = await notificationService.getNotifications();
       if (res.success && res.data) {
         setNotifications(res.data);
+        setCache('notifications_list', res.data);
       }
     } catch {
       // Fallback: If network fails, use default design mockup notifications
@@ -162,19 +180,7 @@ export const NotificationsScreen: React.FC<Props> = ({ navigation }) => {
       {/* 1. Header Bar (Figma #2425:872) */}
       <View style={styles.header}>
         <View style={styles.headerLeft}>
-          <TouchableOpacity
-            style={styles.backButton}
-            onPress={() => {
-              if (navigation.canGoBack()) {
-                navigation.goBack();
-              } else {
-                navigation.navigate('Main');
-              }
-            }}
-            activeOpacity={0.7}
-          >
-            <BackArrowIcon size={24} color={themeColors.textHeading} />
-          </TouchableOpacity>
+          <BackButton style={{ marginRight: 10 }} />
           <Text style={[styles.headerTitle, { color: themeColors.textHeading }]}>
             {t('notificationsTitle')}
           </Text>
@@ -192,8 +198,8 @@ export const NotificationsScreen: React.FC<Props> = ({ navigation }) => {
       </View>
 
       {isLoading ? (
-        <View style={styles.centerBox}>
-          <ActivityIndicator size="large" color={themeColors.primary} />
+        <View style={{ paddingTop: 12 }}>
+          <SkeletonCardList count={5} />
         </View>
       ) : notifications.length === 0 ? (
         <View style={styles.emptyContainer}>

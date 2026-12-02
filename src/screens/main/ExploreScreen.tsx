@@ -20,6 +20,9 @@ import { MainTabParamList, RootStackParamList } from '../../types/navigation.typ
 import { workoutService } from '../../services/workout.service';
 import { IWorkout, IProgram } from '../../types/workout.types';
 import { useAppPreferences } from '../../context/PreferencesContext';
+import { FadeSlideIn, ScalePressable, SkeletonCardList } from '../../components/common/Motion';
+import { hapticLight, hapticMedium, hapticSelect } from '../../utils/haptics.util';
+import { getMemoryCache, getPersistentCache, setCache } from '../../utils/cache.util';
 import { colors, spacing } from '../../theme';
 import {
   SearchIcon,
@@ -146,13 +149,48 @@ export const ExploreScreen: React.FC<Props> = ({ navigation }) => {
   const [selectedEquipment, setSelectedEquipment] = useState<'all' | 'bodyweight' | 'dumbbells' | 'barbell' | 'mat'>('all');
   const [filterModalVisible, setFilterModalVisible] = useState(false);
 
-  const [workouts, setWorkouts] = useState<IWorkout[]>(FALLBACK_WORKOUTS);
-  const [totalWorkouts, setTotalWorkouts] = useState<number>(FALLBACK_WORKOUTS.length);
+  const cachedInitial = getMemoryCache<{ data: IWorkout[]; total: number }>('explore_workouts_all');
+  const [workouts, setWorkouts] = useState<IWorkout[]>(cachedInitial?.data ?? []);
+  const [totalWorkouts, setTotalWorkouts] = useState<number>(cachedInitial?.total ?? 0);
   const [pageLimit, setPageLimit] = useState<number>(20);
-  const [featuredProgram, setFeaturedProgram] = useState<IProgram | null>(null);
-  const [savedSlugs, setSavedSlugs] = useState<string[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [featuredProgram, setFeaturedProgram] = useState<IProgram | null>(
+    () => getMemoryCache<IProgram>('explore_featured_program')
+  );
+  const [savedSlugs, setSavedSlugs] = useState<string[]>(
+    () => getMemoryCache<string[]>('saved_workout_slugs') ?? []
+  );
+  const [loading, setLoading] = useState(!cachedInitial);
   const [refreshing, setRefreshing] = useState(false);
+
+  const isDefaultView =
+    selectedCategory === 'All' &&
+    selectedDifficulty === 'all' &&
+    selectedDuration === 'all' &&
+    selectedEquipment === 'all' &&
+    !searchQuery.trim() &&
+    pageLimit === 20;
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      const [cachedWorkouts, cachedProgram, cachedSaved] = await Promise.all([
+        getPersistentCache<{ data: IWorkout[]; total: number }>('explore_workouts_all'),
+        getPersistentCache<IProgram>('explore_featured_program'),
+        getPersistentCache<string[]>('saved_workout_slugs'),
+      ]);
+      if (!active) return;
+      if (cachedWorkouts?.data?.length) {
+        setWorkouts((prev) => (prev.length > 0 ? prev : cachedWorkouts.data));
+        setTotalWorkouts((prev) => (prev > 0 ? prev : cachedWorkouts.total));
+        setLoading(false);
+      }
+      if (cachedProgram) setFeaturedProgram((prev) => prev || cachedProgram);
+      if (cachedSaved?.length) setSavedSlugs((prev) => (prev.length > 0 ? prev : cachedSaved));
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const activeFilterCount =
     (selectedDifficulty !== 'all' ? 1 : 0) +
@@ -170,7 +208,9 @@ export const ExploreScreen: React.FC<Props> = ({ navigation }) => {
 
   const fetchWorkoutsAndPrograms = useCallback(async () => {
     try {
-      setLoading(true);
+      if (!(isDefaultView && getMemoryCache('explore_workouts_all'))) {
+        setLoading(workouts.length === 0);
+      }
       const [workoutsRes, programsRes, savedRes] = await Promise.allSettled([
         workoutService.getWorkouts({
           category: selectedCategory !== 'All' ? selectedCategory.toLowerCase() : undefined,
@@ -187,7 +227,11 @@ export const ExploreScreen: React.FC<Props> = ({ navigation }) => {
 
       if (workoutsRes.status === 'fulfilled' && workoutsRes.value.success) {
         setWorkouts(workoutsRes.value.data);
-        setTotalWorkouts(workoutsRes.value.total || workoutsRes.value.data.length);
+        const total = workoutsRes.value.total || workoutsRes.value.data.length;
+        setTotalWorkouts(total);
+        if (isDefaultView) {
+          setCache('explore_workouts_all', { data: workoutsRes.value.data, total });
+        }
       } else {
         // Fallback filter
         const filtered = FALLBACK_WORKOUTS.filter((w) => {
@@ -209,16 +253,19 @@ export const ExploreScreen: React.FC<Props> = ({ navigation }) => {
             w.primaryMuscles.some((m) => m.toLowerCase().includes(searchQuery.toLowerCase()));
           return matchCat && matchDiff && matchDur && matchEquip && matchSearch;
         });
-        setWorkouts(filtered);
-        setTotalWorkouts(filtered.length);
+        setWorkouts((prev) => (prev.length > 0 && isDefaultView ? prev : filtered));
+        setTotalWorkouts((prev) => (prev > 0 && isDefaultView ? prev : filtered.length));
       }
 
       if (programsRes.status === 'fulfilled' && programsRes.value.success && programsRes.value.data.length > 0) {
         setFeaturedProgram(programsRes.value.data[0]);
+        setCache('explore_featured_program', programsRes.value.data[0]);
       }
 
       if (savedRes.status === 'fulfilled' && savedRes.value.success && Array.isArray(savedRes.value.data)) {
-        setSavedSlugs(savedRes.value.data.map((w) => w.slug));
+        const slugs = savedRes.value.data.map((w) => w.slug);
+        setSavedSlugs(slugs);
+        setCache('saved_workout_slugs', slugs);
       }
     } catch {
       // Quietly use fallback on network error
@@ -248,7 +295,9 @@ export const ExploreScreen: React.FC<Props> = ({ navigation }) => {
   const toggleSave = async (slug: string) => {
     const isSaved = savedSlugs.includes(slug);
     const nextSaved = isSaved ? savedSlugs.filter((s) => s !== slug) : [...savedSlugs, slug];
+    hapticMedium();
     setSavedSlugs(nextSaved); // Optimistic update
+    setCache('saved_workout_slugs', nextSaved);
 
     try {
       if (isSaved) {
@@ -302,7 +351,7 @@ export const ExploreScreen: React.FC<Props> = ({ navigation }) => {
             ) : null}
           </View>
 
-          <TouchableOpacity
+          <ScalePressable
             style={[
               styles.filterButton,
               {
@@ -311,8 +360,9 @@ export const ExploreScreen: React.FC<Props> = ({ navigation }) => {
                 borderColor: activeFilterCount > 0 ? themeColors.primary : themeColors.border,
               },
             ]}
+            pressedScale={0.93}
+            haptic="select"
             onPress={() => setFilterModalVisible(true)}
-            activeOpacity={0.8}
           >
             <FilterIcon
               size={18}
@@ -323,7 +373,7 @@ export const ExploreScreen: React.FC<Props> = ({ navigation }) => {
                 <Text style={styles.filterBadgeText}>{activeFilterCount}</Text>
               </View>
             ) : null}
-          </TouchableOpacity>
+          </ScalePressable>
         </View>
       </View>
 
@@ -338,13 +388,14 @@ export const ExploreScreen: React.FC<Props> = ({ navigation }) => {
           renderItem={({ item }: { item: string }) => {
             const isSelected = selectedCategory === item;
             return (
-              <TouchableOpacity
+              <ScalePressable
                 style={[
                   styles.categoryChip,
                   { backgroundColor: isSelected ? themeColors.primary : themeColors.surfaceSecondary },
                 ]}
+                pressedScale={0.94}
+                haptic="select"
                 onPress={() => setSelectedCategory(item)}
-                activeOpacity={0.8}
               >
                 <Text
                   style={[
@@ -354,7 +405,7 @@ export const ExploreScreen: React.FC<Props> = ({ navigation }) => {
                 >
                   {item}
                 </Text>
-              </TouchableOpacity>
+              </ScalePressable>
             );
           }}
         />
@@ -363,9 +414,11 @@ export const ExploreScreen: React.FC<Props> = ({ navigation }) => {
       {/* Main Content Area */}
       <View style={styles.content}>
         {/* Featured Program Banner (Figma #2333:786 - 798) */}
-        <TouchableOpacity
+        <FadeSlideIn delay={30} offset={10}>
+        <ScalePressable
           style={styles.programBanner}
-          activeOpacity={0.9}
+          pressedScale={0.98}
+          haptic="light"
           onPress={() => {
             navigation.navigate('ProgramPreview', {
               programSlug: featuredProgram?.slug || 'core-starter',
@@ -390,17 +443,23 @@ export const ExploreScreen: React.FC<Props> = ({ navigation }) => {
               <ArrowRightIcon size={14} color="#111111" style={{ marginLeft: 6 }} />
             </View>
           </View>
-        </TouchableOpacity>
+        </ScalePressable>
+        </FadeSlideIn>
 
         {/* Section Header: Workouts for you (Figma #2333:801) */}
         <View style={styles.listHeaderRow}>
           <Text style={[styles.sectionHeader, { color: themeColors.textHeading }]}>
             {t('workoutsForYou')}
           </Text>
-          {loading && !refreshing && <ActivityIndicator size="small" color={themeColors.primary} />}
+          {loading && !refreshing && workouts.length > 0 && (
+            <ActivityIndicator size="small" color={themeColors.primary} />
+          )}
         </View>
 
         {/* Workouts List */}
+        {loading && workouts.length === 0 ? (
+          <SkeletonCardList count={4} />
+        ) : (
         <FlatList
           data={workouts}
           keyExtractor={(item: IWorkout) => item.slug}
@@ -449,12 +508,13 @@ export const ExploreScreen: React.FC<Props> = ({ navigation }) => {
             const isSaved = savedSlugs.includes(item.slug);
 
             return (
-              <TouchableOpacity
+              <ScalePressable
                 style={[
                   styles.workoutCard,
                   { backgroundColor: themeColors.surface, borderColor: themeColors.border },
                 ]}
-                activeOpacity={0.88}
+                pressedScale={0.98}
+                haptic="light"
                 onPress={() =>
                   navigation.navigate('WorkoutPreview', {
                     workoutSlug: item.slug,
@@ -495,10 +555,11 @@ export const ExploreScreen: React.FC<Props> = ({ navigation }) => {
                     filled={isSaved}
                   />
                 </TouchableOpacity>
-              </TouchableOpacity>
+              </ScalePressable>
             );
           }}
         />
+        )}
       </View>
 
       {/* Filter Bottom Sheet Modal (Level, Duration, Equipment) */}

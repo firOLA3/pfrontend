@@ -194,11 +194,17 @@ export const workoutService = {
     );
   },
 
-  async getMyPlan(): Promise<{ success: boolean; data: IPlan }> {
-    return apiRequest<{ success: boolean; data: IPlan }>('/plans/my-plan', {
-      method: 'GET',
-      requiresAuth: true,
-    });
+  async getMyPlan(
+    includeTodayWorkout = false
+  ): Promise<{ success: boolean; data: IPlan; todayWorkout?: IWorkout | null }> {
+    const query = includeTodayWorkout ? '?includeTodayWorkout=true' : '';
+    return apiRequest<{ success: boolean; data: IPlan; todayWorkout?: IWorkout | null }>(
+      `/plans/my-plan${query}`,
+      {
+        method: 'GET',
+        requiresAuth: true,
+      }
+    );
   },
 
   async generatePlan(): Promise<{ success: boolean; data: IPlan }> {

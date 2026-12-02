@@ -13,6 +13,8 @@ import { colors, spacing } from '../../theme';
 import { userService } from '../../services/user.service';
 import { useAuth } from '../../context/AuthContext';
 import { useAppPreferences } from '../../context/PreferencesContext';
+import { BackButton } from '../../components/common/BackButton';
+import { FadeSlideIn, ScalePressable } from '../../components/common/Motion';
 import { CheckIcon } from '../../components/icons';
 
 type Props = NativeStackScreenProps<OnboardingStackParamList, 'Goals'>;
@@ -66,12 +68,7 @@ export const GoalsScreen: React.FC<Props> = ({ navigation }) => {
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: themeColors.background }]}>
       <View style={styles.header}>
-        <TouchableOpacity
-          style={[styles.backButton, { backgroundColor: themeColors.surfaceSecondary }]}
-          onPress={() => navigation.goBack()}
-        >
-          <Text style={[styles.backButtonText, { color: themeColors.textPrimary }]}>←</Text>
-        </TouchableOpacity>
+        <BackButton />
         {/* Progress indicator: Step 1 of 5 */}
         <View style={[styles.progressBarContainer, { backgroundColor: themeColors.surfaceSecondary }]}>
           <View style={[styles.progressBar, { width: '20%' }]} />
@@ -90,11 +87,13 @@ export const GoalsScreen: React.FC<Props> = ({ navigation }) => {
         </View>
 
         <View style={styles.list}>
-          {GOALS_LIST.map((goal) => {
+          {GOALS_LIST.map((goal, idx) => {
             const isSelected = selectedGoals.includes(goal.id);
             return (
-              <TouchableOpacity
-                key={goal.id}
+              <FadeSlideIn key={goal.id} delay={idx * 40} offset={10}>
+              <ScalePressable
+                pressedScale={0.98}
+                haptic="select"
                 style={[
                   styles.card,
                   { backgroundColor: themeColors.surface, borderColor: themeColors.border },
@@ -104,7 +103,6 @@ export const GoalsScreen: React.FC<Props> = ({ navigation }) => {
                   },
                 ]}
                 onPress={() => toggleGoal(goal.id)}
-                activeOpacity={0.85}
               >
                 <View style={styles.cardLeft}>
                   <Text style={styles.emoji}>{goal.emoji}</Text>
@@ -126,7 +124,8 @@ export const GoalsScreen: React.FC<Props> = ({ navigation }) => {
                 >
                   {isSelected && <CheckIcon size={12} color="#FFFFFF" />}
                 </View>
-              </TouchableOpacity>
+              </ScalePressable>
+              </FadeSlideIn>
             );
           })}
         </View>
@@ -134,13 +133,14 @@ export const GoalsScreen: React.FC<Props> = ({ navigation }) => {
 
       {/* Bottom Bar */}
       <View style={styles.bottomBar}>
-        <TouchableOpacity
+        <ScalePressable
           style={styles.continueButton}
-          activeOpacity={0.85}
+          pressedScale={0.96}
+          haptic="medium"
           onPress={handleContinue}
         >
           <Text style={styles.continueButtonText}>Continue</Text>
-        </TouchableOpacity>
+        </ScalePressable>
 
         <TouchableOpacity onPress={handleSkip} style={styles.skipButton}>
           <Text style={[styles.skipText, { color: themeColors.textSecondary }]}>Skip for now</Text>

@@ -15,6 +15,7 @@ import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { AuthStackParamList } from '../../types/navigation.types';
 import { useAuth } from '../../context/AuthContext';
 import { useAppPreferences } from '../../context/PreferencesContext';
+import { BackButton } from '../../components/common/BackButton';
 import { colors, spacing } from '../../theme';
 
 type Props = NativeStackScreenProps<AuthStackParamList, 'CheckEmail'>;
@@ -110,12 +111,7 @@ export const CheckEmailScreen: React.FC<Props> = ({ navigation, route }) => {
       >
         <View style={styles.content}>
           {/* Header */}
-          <TouchableOpacity
-            style={[styles.backButton, { backgroundColor: themeColors.surfaceSecondary }]}
-            onPress={() => navigation.goBack()}
-          >
-            <Text style={[styles.backButtonText, { color: themeColors.textPrimary }]}>←</Text>
-          </TouchableOpacity>
+          <BackButton style={{ marginBottom: 28 }} />
 
           <View style={styles.headerBlock}>
             <Text style={[styles.title, { color: themeColors.textPrimary }]}>Check your email</Text>

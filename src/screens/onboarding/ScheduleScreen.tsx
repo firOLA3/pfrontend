@@ -17,6 +17,7 @@ import { userService } from '../../services/user.service';
 import { notificationService } from '../../services/notification.service';
 import { useAuth } from '../../context/AuthContext';
 import { useAppPreferences } from '../../context/PreferencesContext';
+import { BackButton } from '../../components/common/BackButton';
 
 type Props = NativeStackScreenProps<OnboardingStackParamList, 'Schedule'>;
 
@@ -119,12 +120,7 @@ export const ScheduleScreen: React.FC<Props> = ({ navigation }) => {
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: themeColors.background }]}>
       <View style={styles.header}>
-        <TouchableOpacity
-          style={[styles.backButton, { backgroundColor: themeColors.surfaceSecondary }]}
-          onPress={() => navigation.goBack()}
-        >
-          <Text style={[styles.backButtonText, { color: themeColors.textPrimary }]}>←</Text>
-        </TouchableOpacity>
+        <BackButton />
         {/* Progress: Step 3 of 5 */}
         <View style={[styles.progressBarContainer, { backgroundColor: themeColors.surfaceSecondary }]}>
           <View style={[styles.progressBar, { width: '60%' }]} />

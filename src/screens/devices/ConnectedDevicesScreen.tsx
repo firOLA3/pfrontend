@@ -17,6 +17,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useAppPreferences } from '../../context/PreferencesContext';
 import { userService } from '../../services/user.service';
 import { healthService, HealthSyncResult } from '../../services/health.service';
+import { BackButton } from '../../components/common/BackButton';
 import { ArrowRightIcon, DevicesIcon } from '../../components/icons';
 import { colors, spacing } from '../../theme';
 
@@ -202,21 +203,7 @@ export const ConnectedDevicesScreen: React.FC<Props> = ({ navigation }) => {
     <SafeAreaView style={[styles.container, { backgroundColor: themeColors.background }]}>
       {/* Top Header */}
       <View style={[styles.header, { borderBottomColor: themeColors.border }]}>
-        <TouchableOpacity
-          style={[styles.backButton, { backgroundColor: themeColors.surfaceSecondary }]}
-          onPress={() => {
-            if (navigation.canGoBack()) {
-              navigation.goBack();
-            } else {
-              navigation.navigate('Main');
-            }
-          }}
-          activeOpacity={0.7}
-        >
-          <View style={{ transform: [{ rotate: '180deg' }] }}>
-            <ArrowRightIcon size={20} color={themeColors.textHeading} />
-          </View>
-        </TouchableOpacity>
+        <BackButton />
         <Text style={[styles.headerTitle, { color: themeColors.textHeading }]}>
           {t('connectedDevicesTitle')}
         </Text>

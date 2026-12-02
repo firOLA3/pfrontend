@@ -1,10 +1,15 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { User, AuthTokens } from '../types/auth.types';
 import { authService } from '../services/auth.service';
 import { signOutFromGoogle } from '../services/googleAuth.service';
 import { notificationService } from '../services/notification.service';
 import { billingService } from '../services/billing.service';
+import { clearAllCaches } from '../utils/cache.util';
+
+const ACCESS_TOKEN_KEY = '@pulsefit_access_token';
+const REFRESH_TOKEN_KEY = '@pulsefit_refresh_token';
+const CACHED_USER_KEY = '@pulsefit_cached_user';
 
 interface AuthContextType {
   user: User | null;
@@ -46,19 +51,65 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
-  const loadStoredSession = async () => {
+  const persistUser = useCallback(async (nextUser: User | null) => {
     try {
-      const accessToken = await AsyncStorage.getItem('@pulsefit_access_token');
-      if (accessToken) {
+      if (nextUser) {
+        await AsyncStorage.setItem(CACHED_USER_KEY, JSON.stringify(nextUser));
+      } else {
+        await AsyncStorage.removeItem(CACHED_USER_KEY);
+      }
+    } catch {
+      // Ignore storage persistence failures
+    }
+  }, []);
+
+  const loadStoredSession = async () => {
+    let hydratedFromCache = false;
+    try {
+      const pairs = await AsyncStorage.multiGet([ACCESS_TOKEN_KEY, CACHED_USER_KEY]);
+      const accessToken = pairs[0]?.[1];
+      const cachedUserRaw = pairs[1]?.[1];
+
+      if (!accessToken) {
+        await persistUser(null);
+        return;
+      }
+
+      if (cachedUserRaw) {
+        try {
+          const cachedUser = JSON.parse(cachedUserRaw) as User;
+          if (cachedUser?.id) {
+            setUser(cachedUser);
+            setIsLoading(false);
+            hydratedFromCache = true;
+            syncSessionIntegrations(cachedUser);
+          }
+        } catch {
+          // Malformed cached user; fall through to network fetch
+        }
+      }
+
+      // Silently refresh user profile in background when hydrated, or await on fresh cache
+      try {
         const res = await authService.getMe();
         if (res.success && res.data) {
           setUser(res.data);
-          syncSessionIntegrations(res.data);
+          persistUser(res.data);
+          if (!hydratedFromCache) {
+            syncSessionIntegrations(res.data);
+          }
+        }
+      } catch (err: any) {
+        const status = err?.status;
+        // Only invalidate session on explicit 401/403; keep cached session if temporarily offline/waking
+        if (status === 401 || status === 403 || !hydratedFromCache) {
+          if (status === 401 || status === 403) {
+            await AsyncStorage.multiRemove([ACCESS_TOKEN_KEY, REFRESH_TOKEN_KEY, CACHED_USER_KEY]);
+            await clearAllCaches();
+            setUser(null);
+          }
         }
       }
-    } catch {
-      // Token invalid or network offline
-      await AsyncStorage.multiRemove(['@pulsefit_access_token', '@pulsefit_refresh_token']);
     } finally {
       setIsLoading(false);
     }
@@ -66,10 +117,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const storeTokens = async (tokens?: AuthTokens) => {
     if (tokens?.accessToken) {
-      await AsyncStorage.setItem('@pulsefit_access_token', tokens.accessToken);
+      await AsyncStorage.setItem(ACCESS_TOKEN_KEY, tokens.accessToken);
     }
     if (tokens?.refreshToken) {
-      await AsyncStorage.setItem('@pulsefit_refresh_token', tokens.refreshToken);
+      await AsyncStorage.setItem(REFRESH_TOKEN_KEY, tokens.refreshToken);
     }
   };
 
@@ -84,6 +135,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
     if (res.user) {
       setUser(res.user);
+      persistUser(res.user);
       syncSessionIntegrations(res.user);
     }
   };
@@ -95,6 +147,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
     if (res.user) {
       setUser(res.user);
+      persistUser(res.user);
       syncSessionIntegrations(res.user);
     }
   };
@@ -118,6 +171,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
     if (res.user) {
       setUser(res.user);
+      persistUser(res.user);
       syncSessionIntegrations(res.user);
     }
   };
@@ -129,7 +183,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     await signOutFromGoogle();
     await billingService.logOutUser().catch(() => {});
     await notificationService.cancelAllReminders().catch(() => {});
-    await AsyncStorage.multiRemove(['@pulsefit_access_token', '@pulsefit_refresh_token']);
+    await AsyncStorage.multiRemove([ACCESS_TOKEN_KEY, REFRESH_TOKEN_KEY, CACHED_USER_KEY]);
+    await clearAllCaches();
     setUser(null);
   };
 
@@ -138,15 +193,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     await signOutFromGoogle();
     await billingService.logOutUser().catch(() => {});
     await notificationService.cancelAllReminders().catch(() => {});
-    await AsyncStorage.multiRemove(['@pulsefit_access_token', '@pulsefit_refresh_token']);
+    await AsyncStorage.multiRemove([ACCESS_TOKEN_KEY, REFRESH_TOKEN_KEY, CACHED_USER_KEY]);
+    await clearAllCaches();
     setUser(null);
   };
 
-  const updateUser = (updatedFields: Partial<User>) => {
-    if (user) {
-      setUser({ ...user, ...updatedFields });
-    }
-  };
+  const updateUser = useCallback(
+    (updatedFields: Partial<User>) => {
+      setUser((prev) => {
+        if (!prev) return prev;
+        const next = { ...prev, ...updatedFields };
+        persistUser(next);
+        return next;
+      });
+    },
+    [persistUser]
+  );
 
   return (
     <AuthContext.Provider

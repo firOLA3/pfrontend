@@ -22,6 +22,9 @@ import {
   ProgressRange,
 } from '../../services/workout.service';
 import { colors, spacing } from '../../theme';
+import { FadeSlideIn, ScalePressable, SkeletonCardList } from '../../components/common/Motion';
+import { getMemoryCache, getPersistentCache, setCache } from '../../utils/cache.util';
+import { hapticSelect } from '../../utils/haptics.util';
 import {
   FlameIcon,
   ProgressTabIcon,
@@ -40,24 +43,61 @@ export const ProgressScreen: React.FC<Props> = ({ navigation }) => {
   const { user } = useAuth();
   const { themeColors, t } = useAppPreferences();
   const [activeTab, setActiveTab] = useState<TimeTab>('Week');
-  const [recentSessions, setRecentSessions] = useState<ISessionRecord[]>([]);
+  const rangeParam: ProgressRange =
+    activeTab === 'Month' ? 'month' : activeTab === 'Year' ? 'year' : 'week';
+
+  const initialStats = getMemoryCache<{
+    totals: { workouts: number; calories: number; minutes: number };
+    deltaPercent: number;
+    buckets: ProgressBucket[];
+  }>(`progress_stats_${rangeParam}`);
+
+  const [recentSessions, setRecentSessions] = useState<ISessionRecord[]>(
+    () => getMemoryCache<ISessionRecord[]>('progress_sessions') ?? []
+  );
   const [periodTotals, setPeriodTotals] = useState<{
     workouts: number;
     calories: number;
     minutes: number;
-  } | null>(null);
-  const [deltaPercent, setDeltaPercent] = useState<number>(0);
-  const [buckets, setBuckets] = useState<ProgressBucket[]>([]);
+  } | null>(initialStats?.totals ?? null);
+  const [deltaPercent, setDeltaPercent] = useState<number>(initialStats?.deltaPercent ?? 0);
+  const [buckets, setBuckets] = useState<ProgressBucket[]>(initialStats?.buckets ?? []);
   const [selectedBucketIdx, setSelectedBucketIdx] = useState<number | null>(null);
-  const [loading, setLoading] = useState<boolean>(false);
+  const [loading, setLoading] = useState<boolean>(!initialStats);
   const [refreshing, setRefreshing] = useState<boolean>(false);
 
-  const rangeParam: ProgressRange =
-    activeTab === 'Month' ? 'month' : activeTab === 'Year' ? 'year' : 'week';
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      const [cachedSess, cachedStats] = await Promise.all([
+        getPersistentCache<ISessionRecord[]>('progress_sessions'),
+        getPersistentCache<{
+          totals: { workouts: number; calories: number; minutes: number };
+          deltaPercent: number;
+          buckets: ProgressBucket[];
+        }>(`progress_stats_${rangeParam}`),
+      ]);
+      if (!active) return;
+      if (cachedSess?.length) {
+        setRecentSessions((prev) => (prev.length > 0 ? prev : cachedSess));
+      }
+      if (cachedStats) {
+        setPeriodTotals(cachedStats.totals);
+        setDeltaPercent(cachedStats.deltaPercent || 0);
+        setBuckets(cachedStats.buckets || []);
+        setLoading(false);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [rangeParam]);
 
   const fetchProgressData = useCallback(async () => {
     try {
-      setLoading(true);
+      if (!getMemoryCache(`progress_stats_${rangeParam}`)) {
+        setLoading(true);
+      }
       const [sessRes, statsRes] = await Promise.allSettled([
         workoutService.getSessions(1, 4),
         workoutService.getSessionStats(rangeParam),
@@ -65,6 +105,7 @@ export const ProgressScreen: React.FC<Props> = ({ navigation }) => {
 
       if (sessRes.status === 'fulfilled' && sessRes.value.success && Array.isArray(sessRes.value.data)) {
         setRecentSessions(sessRes.value.data);
+        setCache('progress_sessions', sessRes.value.data);
       }
 
       if (statsRes.status === 'fulfilled' && statsRes.value.success && statsRes.value.data) {
@@ -72,6 +113,7 @@ export const ProgressScreen: React.FC<Props> = ({ navigation }) => {
         setDeltaPercent(statsRes.value.data.deltaPercent || 0);
         setBuckets(statsRes.value.data.buckets || []);
         setSelectedBucketIdx(null);
+        setCache(`progress_stats_${rangeParam}`, statsRes.value.data);
       }
     } catch {
       // Quiet fallback
@@ -135,7 +177,10 @@ export const ProgressScreen: React.FC<Props> = ({ navigation }) => {
                   styles.tabButton,
                   isSelected && [styles.tabButtonActive, { backgroundColor: themeColors.surface }],
                 ]}
-                onPress={() => setActiveTab(tab)}
+                onPress={() => {
+                  hapticSelect();
+                  setActiveTab(tab);
+                }}
                 activeOpacity={0.8}
               >
                 <Text
@@ -164,7 +209,11 @@ export const ProgressScreen: React.FC<Props> = ({ navigation }) => {
           />
         }
       >
-        {lifetimeWorkouts === 0 ? (
+        {loading && !periodTotals && lifetimeWorkouts === 0 ? (
+          <View style={{ paddingTop: 12 }}>
+            <SkeletonCardList count={4} />
+          </View>
+        ) : lifetimeWorkouts === 0 ? (
           // Figma Empty State (#2353:2301)
           <View style={styles.emptyContainer}>
             <View style={[styles.emptyIconCircle, { backgroundColor: themeColors.primarySoft }]}>
@@ -176,16 +225,18 @@ export const ProgressScreen: React.FC<Props> = ({ navigation }) => {
             <Text style={[styles.emptySubtitle, { color: themeColors.textSecondary }]}>
               Finish your first workout and your stats, streaks and badges will show up here.
             </Text>
-            <TouchableOpacity
+            <ScalePressable
               style={styles.emptyCtaButton}
-              activeOpacity={0.85}
+              pressedScale={0.96}
+              haptic="medium"
               onPress={() => navigation.navigate('Explore')}
             >
               <Text style={styles.emptyCtaText}>Start your first workout</Text>
-            </TouchableOpacity>
+            </ScalePressable>
           </View>
         ) : (
           // Active Stats State (Figma #2174:1771)
+          <FadeSlideIn offset={10}>
           <View style={styles.statsContainer}>
             {/* 4 Stat Metric Grid */}
             <View style={styles.gridContainer}>
@@ -301,9 +352,10 @@ export const ProgressScreen: React.FC<Props> = ({ navigation }) => {
                       <TouchableOpacity
                         key={`${bucket.label}-${idx}`}
                         style={styles.barCol}
-                        onPress={() =>
-                          setSelectedBucketIdx(isSelected ? null : idx)
-                        }
+                        onPress={() => {
+                          hapticSelect();
+                          setSelectedBucketIdx(isSelected ? null : idx);
+                        }}
                         activeOpacity={0.75}
                       >
                         <View style={styles.barTrack}>
@@ -422,6 +474,7 @@ export const ProgressScreen: React.FC<Props> = ({ navigation }) => {
               ))}
             </View>
           </View>
+          </FadeSlideIn>
         )}
       </ScrollView>
     </SafeAreaView>

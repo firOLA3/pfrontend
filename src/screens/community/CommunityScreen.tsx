@@ -23,6 +23,9 @@ import {
 } from '../../types/community.types';
 import { communityService } from '../../services/community.service';
 import { useAppPreferences } from '../../context/PreferencesContext';
+import { FadeSlideIn, ScalePressable, SkeletonCardList } from '../../components/common/Motion';
+import { hapticMedium, hapticSelect, hapticSuccess } from '../../utils/haptics.util';
+import { getMemoryCache, getPersistentCache, setCache } from '../../utils/cache.util';
 import { PostCard } from '../../components/community/PostCard';
 import { SafetyActionSheet } from '../../components/community/SafetyActionSheet';
 import { UserAvatar } from '../../components/common/UserAvatar';
@@ -46,20 +49,53 @@ export const CommunityScreen: React.FC<Props> = ({ navigation, route }) => {
   const { themeColors, t } = useAppPreferences();
   const [activeTab, setActiveTab] = useState<SubTab>(route.params?.initialSubTab || 'for_you');
 
-  const [posts, setPosts] = useState<CommunityPost[]>([]);
-  const [trending, setTrending] = useState<CommunityPost[]>([]);
-  const [challenges, setChallenges] = useState<ChallengeSummary[]>([]);
-  const [leaderboard, setLeaderboard] = useState<WeeklyLeaderboardResponse | null>(null);
+  const initialFeed = getMemoryCache<CommunityPost[]>(`community_feed_${route.params?.initialSubTab || 'for_you'}`);
+  const initialChallenges = getMemoryCache<ChallengeSummary[]>('community_challenges');
+
+  const [posts, setPosts] = useState<CommunityPost[]>(() => initialFeed ?? []);
+  const [trending, setTrending] = useState<CommunityPost[]>(
+    () => getMemoryCache<CommunityPost[]>('community_trending') ?? []
+  );
+  const [challenges, setChallenges] = useState<ChallengeSummary[]>(() => initialChallenges ?? []);
+  const [leaderboard, setLeaderboard] = useState<WeeklyLeaderboardResponse | null>(
+    () => getMemoryCache<WeeklyLeaderboardResponse>('community_leaderboard')
+  );
 
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(true);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!(initialFeed || initialChallenges));
   const [loadingMore, setLoadingMore] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [connectionNotice, setConnectionNotice] = useState<string | null>(null);
-  const hasContentRef = useRef(false);
+  const hasContentRef = useRef(Boolean(initialFeed?.length || initialChallenges?.length));
 
   const [sheetPost, setSheetPost] = useState<CommunityPost | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      const [cachedFeed, cachedTrending, cachedChallenges, cachedLb] = await Promise.all([
+        getPersistentCache<CommunityPost[]>(`community_feed_${activeTab}`),
+        getPersistentCache<CommunityPost[]>('community_trending'),
+        getPersistentCache<ChallengeSummary[]>('community_challenges'),
+        getPersistentCache<WeeklyLeaderboardResponse>('community_leaderboard'),
+      ]);
+      if (!active) return;
+      if (cachedFeed?.length) {
+        setPosts((prev) => (prev.length > 0 ? prev : cachedFeed));
+        setLoading(false);
+      }
+      if (cachedTrending?.length) setTrending((prev) => (prev.length > 0 ? prev : cachedTrending));
+      if (cachedChallenges?.length) {
+        setChallenges((prev) => (prev.length > 0 ? prev : cachedChallenges));
+        setLoading(false);
+      }
+      if (cachedLb) setLeaderboard((prev) => prev || cachedLb);
+    })();
+    return () => {
+      active = false;
+    };
+  }, [activeTab]);
 
   useEffect(() => {
     hasContentRef.current =
@@ -82,8 +118,14 @@ export const CommunityScreen: React.FC<Props> = ({ navigation, route }) => {
             communityService.getChallenges(),
             communityService.getWeeklyLeaderboard(),
           ]);
-          if (chRes.success) setChallenges(chRes.data);
-          if (lbRes.success) setLeaderboard(lbRes.data);
+          if (chRes.success) {
+            setChallenges(chRes.data);
+            setCache('community_challenges', chRes.data);
+          }
+          if (lbRes.success) {
+            setLeaderboard(lbRes.data);
+            setCache('community_leaderboard', lbRes.data);
+          }
           return;
         }
 
@@ -98,12 +140,24 @@ export const CommunityScreen: React.FC<Props> = ({ navigation, route }) => {
           setPosts((prev) =>
             append ? [...prev, ...feedRes.data.posts] : feedRes.data.posts
           );
+          if (!append && pageNum === 1) {
+            setCache(`community_feed_${tabToLoad}`, feedRes.data.posts);
+          }
           setPage(feedRes.data.page);
           setHasMore(feedRes.data.hasMore);
         }
-        if (trendingRes?.success) setTrending(trendingRes.data);
-        if (chRes?.success) setChallenges(chRes.data);
-        if (lbRes?.success) setLeaderboard(lbRes.data);
+        if (trendingRes?.success) {
+          setTrending(trendingRes.data);
+          setCache('community_trending', trendingRes.data);
+        }
+        if (chRes?.success) {
+          setChallenges(chRes.data);
+          setCache('community_challenges', chRes.data);
+        }
+        if (lbRes?.success) {
+          setLeaderboard(lbRes.data);
+          setCache('community_leaderboard', lbRes.data);
+        }
       } catch (err: any) {
         if (!append) {
           setConnectionNotice(
@@ -179,6 +233,7 @@ export const CommunityScreen: React.FC<Props> = ({ navigation, route }) => {
     try {
       const res = await communityService.joinChallenge(challenge.slug);
       if (res.success) {
+        hapticSuccess();
         setChallenges((prev) =>
           prev.map((c) =>
             c.slug === challenge.slug
@@ -214,15 +269,16 @@ export const CommunityScreen: React.FC<Props> = ({ navigation, route }) => {
           <Text style={styles.featuredSub}>
             Join now and earn rewards. {featuredChallenge.participantCount.toLocaleString()} joined.
           </Text>
-          <TouchableOpacity
+          <ScalePressable
             style={styles.featuredCta}
+            pressedScale={0.95}
+            haptic="medium"
             onPress={() => handleFeaturedJoin(featuredChallenge)}
-            activeOpacity={0.85}
           >
             <Text style={styles.featuredCtaText}>
               {featuredChallenge.joined ? 'View challenge' : 'Join challenge'}
             </Text>
-          </TouchableOpacity>
+          </ScalePressable>
         </LinearGradient>
       ) : null}
 
@@ -374,7 +430,10 @@ export const CommunityScreen: React.FC<Props> = ({ navigation, route }) => {
                   borderColor: active ? themeColors.primary : themeColors.border,
                 },
               ]}
-              onPress={() => setActiveTab(tab.key)}
+              onPress={() => {
+                hapticSelect();
+                setActiveTab(tab.key);
+              }}
               activeOpacity={0.8}
             >
               <Text
@@ -406,9 +465,9 @@ export const CommunityScreen: React.FC<Props> = ({ navigation, route }) => {
         </TouchableOpacity>
       ) : null}
 
-      {loading && !refreshing ? (
-        <View style={styles.loaderBox}>
-          <ActivityIndicator size="large" color="#FE2E31" />
+      {loading && !refreshing && posts.length === 0 && challenges.length === 0 ? (
+        <View style={{ paddingTop: 12 }}>
+          <SkeletonCardList count={4} />
         </View>
       ) : activeTab === 'challenges' ? (
         <ScrollView

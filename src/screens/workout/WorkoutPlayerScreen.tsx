@@ -21,6 +21,7 @@ import { colors, spacing } from '../../theme';
 import { apiRequest, API_BASE_URL } from '../../services/api';
 import { workoutService } from '../../services/workout.service';
 import { healthService } from '../../services/health.service';
+import { hapticLight, hapticMedium, hapticSuccess } from '../../utils/haptics.util';
 import {
   calculateCaloriesForSeconds,
   clampBackgroundElapsedSeconds,
@@ -339,6 +340,7 @@ export const WorkoutPlayerScreen: React.FC<Props> = ({ navigation, route }) => {
   }, [state, pauseModalVisible, endEarlyModalVisible, currentStepIndex, currentSet, step, userWeight]);
 
   const handleExerciseDone = () => {
+    hapticMedium();
     if (step.type === 'counted' && currentSet < (step.sets || 3)) {
       setCurrentSet((s) => s + 1);
       setState('rest');
@@ -354,6 +356,7 @@ export const WorkoutPlayerScreen: React.FC<Props> = ({ navigation, route }) => {
   };
 
   const startNextExercise = () => {
+    hapticLight();
     if (currentStepIndex + 1 < steps.length) {
       const nextIdx = currentStepIndex + 1;
       setCurrentStepIndex(nextIdx);
@@ -373,6 +376,8 @@ export const WorkoutPlayerScreen: React.FC<Props> = ({ navigation, route }) => {
   const finishWorkout = async (isEarly = false) => {
     if (isEarly) {
       setEndEarlyModalVisible(false);
+    } else {
+      hapticSuccess();
     }
     setState('complete');
 

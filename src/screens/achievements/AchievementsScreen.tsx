@@ -13,6 +13,9 @@ import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../../types/navigation.types';
 import { useAuth } from '../../context/AuthContext';
 import { useAppPreferences } from '../../context/PreferencesContext';
+import { BackButton } from '../../components/common/BackButton';
+import { SkeletonCardList } from '../../components/common/Motion';
+import { getMemoryCache, getPersistentCache, setCache } from '../../utils/cache.util';
 import {
   achievementService,
   IAchievementsData,
@@ -34,16 +37,33 @@ export const AchievementsScreen: React.FC<Props> = ({ navigation }) => {
   const { user } = useAuth();
   const { themeColors, t } = useAppPreferences();
   const [activeTab, setActiveTab] = useState<TabType>('Milestones');
-  const [data, setData] = useState<IAchievementsData | null>(null);
-  const [loading, setLoading] = useState(true);
+  const initialAchievements = getMemoryCache<IAchievementsData>('achievements_data');
+  const [data, setData] = useState<IAchievementsData | null>(() => initialAchievements);
+  const [loading, setLoading] = useState(!initialAchievements);
   const [refreshing, setRefreshing] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    getPersistentCache<IAchievementsData>('achievements_data').then((cached) => {
+      if (active && cached) {
+        setData((prev) => prev || cached);
+        setLoading(false);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const fetchAchievements = useCallback(async () => {
     try {
-      setLoading(true);
+      if (!getMemoryCache('achievements_data')) {
+        setLoading(true);
+      }
       const res = await achievementService.getAchievements();
       if (res.success && res.data) {
         setData(res.data);
+        setCache('achievements_data', res.data);
       }
     } catch {
       // Quiet fallback
@@ -77,21 +97,7 @@ export const AchievementsScreen: React.FC<Props> = ({ navigation }) => {
     <SafeAreaView style={[styles.container, { backgroundColor: themeColors.background }]}>
       {/* Top Header Bar */}
       <View style={[styles.header, { borderBottomColor: themeColors.border }]}>
-        <TouchableOpacity
-          style={[styles.backButton, { backgroundColor: themeColors.surfaceSecondary }]}
-          onPress={() => {
-            if (navigation.canGoBack()) {
-              navigation.goBack();
-            } else {
-              navigation.navigate('Main');
-            }
-          }}
-          activeOpacity={0.7}
-        >
-          <View style={{ transform: [{ rotate: '180deg' }] }}>
-            <ArrowRightIcon size={20} color={themeColors.textHeading} />
-          </View>
-        </TouchableOpacity>
+        <BackButton />
         <Text style={[styles.headerTitle, { color: themeColors.textHeading }]}>
           {t('achievementsTitle')}
         </Text>
@@ -99,8 +105,8 @@ export const AchievementsScreen: React.FC<Props> = ({ navigation }) => {
       </View>
 
       {loading && !refreshing && !data ? (
-        <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color="#FE2E31" />
+        <View style={{ paddingTop: 12 }}>
+          <SkeletonCardList count={4} />
         </View>
       ) : (
         <ScrollView

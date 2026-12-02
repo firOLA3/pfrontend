@@ -17,6 +17,7 @@ import { notificationService } from '../../services/notification.service';
 import { healthService } from '../../services/health.service';
 import { useAuth } from '../../context/AuthContext';
 import { useAppPreferences } from '../../context/PreferencesContext';
+import { BackButton } from '../../components/common/BackButton';
 import { BellIcon } from '../../components/icons';
 
 type Props = NativeStackScreenProps<OnboardingStackParamList, 'Permissions'>;
@@ -89,12 +90,7 @@ export const PermissionsScreen: React.FC<Props> = ({ navigation }) => {
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: themeColors.background }]}>
       <View style={styles.header}>
-        <TouchableOpacity
-          style={[styles.backButton, { backgroundColor: themeColors.surfaceSecondary }]}
-          onPress={() => navigation.goBack()}
-        >
-          <Text style={[styles.backButtonText, { color: themeColors.textPrimary }]}>←</Text>
-        </TouchableOpacity>
+        <BackButton />
         {/* Progress: Step 5 of 5 */}
         <View style={[styles.progressBarContainer, { backgroundColor: themeColors.surfaceSecondary }]}>
           <View style={[styles.progressBar, { width: '100%' }]} />

@@ -17,6 +17,7 @@ import { AuthStackParamList } from '../../types/navigation.types';
 import { useAuth } from '../../context/AuthContext';
 import { useAppPreferences } from '../../context/PreferencesContext';
 import { SocialAuthButtons } from '../../components/auth/SocialAuthButtons';
+import { BackButton } from '../../components/common/BackButton';
 import { colors, typography, spacing } from '../../theme';
 
 type Props = NativeStackScreenProps<AuthStackParamList, 'SignIn'>;
@@ -68,12 +69,7 @@ export const SignInScreen: React.FC<Props> = ({ navigation }) => {
           showsVerticalScrollIndicator={false}
         >
           {/* Header */}
-          <TouchableOpacity
-            style={[styles.backButton, { backgroundColor: themeColors.surfaceSecondary }]}
-            onPress={() => navigation.goBack()}
-          >
-            <Text style={[styles.backButtonText, { color: themeColors.textPrimary }]}>←</Text>
-          </TouchableOpacity>
+          <BackButton style={{ marginBottom: 28 }} />
 
           <View style={styles.headerBlock}>
             <Text style={[styles.title, { color: themeColors.textPrimary }]}>Welcome back</Text>

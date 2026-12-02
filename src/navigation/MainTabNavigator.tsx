@@ -14,6 +14,7 @@ import {
   ProfileTabIcon,
 } from '../components/icons';
 import { useAppPreferences } from '../context/PreferencesContext';
+import { hapticSelect } from '../utils/haptics.util';
 
 const Tab = createBottomTabNavigator<MainTabParamList>();
 
@@ -23,6 +24,11 @@ export const MainTabNavigator: React.FC = () => {
   return (
     <Tab.Navigator
       initialRouteName="Home"
+      screenListeners={{
+        tabPress: () => {
+          hapticSelect();
+        },
+      }}
       screenOptions={{
         headerShown: false,
         animation: 'shift',

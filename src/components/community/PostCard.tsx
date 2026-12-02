@@ -1,8 +1,9 @@
-import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Image } from 'react-native';
+import React, { useRef } from 'react';
+import { View, Text, StyleSheet, TouchableOpacity, Image, Animated } from 'react-native';
 import { CommunityPost } from '../../types/community.types';
 import { useAppPreferences } from '../../context/PreferencesContext';
 import { resolveMediaUrl } from '../../services/api';
+import { hapticLight } from '../../utils/haptics.util';
 import { UserAvatar } from '../common/UserAvatar';
 import {
   CaloriesIcon,
@@ -30,6 +31,26 @@ export const PostCard: React.FC<PostCardProps> = ({
 }) => {
   const { themeColors } = useAppPreferences();
   const resolvedPhotoUrl = resolveMediaUrl(post.photoUrl);
+  const heartScale = useRef(new Animated.Value(1)).current;
+
+  const handleLikeTap = () => {
+    hapticLight();
+    Animated.sequence([
+      Animated.spring(heartScale, {
+        toValue: 1.32,
+        useNativeDriver: true,
+        speed: 45,
+        bounciness: 10,
+      }),
+      Animated.spring(heartScale, {
+        toValue: 1,
+        useNativeDriver: true,
+        speed: 30,
+        bounciness: 8,
+      }),
+    ]).start();
+    onPressLike?.(post);
+  };
 
   const renderTextWithHashtags = (text: string) => {
     const parts = text.split(/(#[A-Za-z0-9_]+)/g);
@@ -149,14 +170,16 @@ export const PostCard: React.FC<PostCardProps> = ({
       <View style={[styles.actionsRow, { borderTopColor: themeColors.border }]}>
         <TouchableOpacity
           style={styles.actionBtn}
-          onPress={() => onPressLike?.(post)}
+          onPress={handleLikeTap}
           activeOpacity={0.7}
         >
-          <HeartIcon
-            size={18}
-            color={post.likedByMe ? '#FE2E31' : themeColors.textMuted}
-            filled={post.likedByMe}
-          />
+          <Animated.View style={{ transform: [{ scale: heartScale }] }}>
+            <HeartIcon
+              size={18}
+              color={post.likedByMe ? '#FE2E31' : themeColors.textMuted}
+              filled={post.likedByMe}
+            />
+          </Animated.View>
           <Text
             style={[
               styles.actionText,

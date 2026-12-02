@@ -15,6 +15,9 @@ import { RootStackParamList } from '../../types/navigation.types';
 import { workoutService } from '../../services/workout.service';
 import { IPlan, IScheduledDay } from '../../types/workout.types';
 import { useAppPreferences } from '../../context/PreferencesContext';
+import { BackButton } from '../../components/common/BackButton';
+import { SkeletonCardList } from '../../components/common/Motion';
+import { getMemoryCache, getPersistentCache, setCache } from '../../utils/cache.util';
 import {
   ArrowRightIcon,
   PlayIcon,
@@ -39,17 +42,37 @@ const DAY_ORDER: Record<string, number> = {
 
 export const MyPlanScreen: React.FC<Props> = ({ navigation }) => {
   const { themeColors, t } = useAppPreferences();
-  const [plan, setPlan] = useState<IPlan | null>(null);
-  const [loading, setLoading] = useState<boolean>(true);
+  const initialPlan = getMemoryCache<IPlan>('my_plan');
+  const [plan, setPlan] = useState<IPlan | null>(() => initialPlan);
+  const [loading, setLoading] = useState<boolean>(!initialPlan);
   const [refreshing, setRefreshing] = useState<boolean>(false);
   const [isRegenerating, setIsRegenerating] = useState<boolean>(false);
 
+  useEffect(() => {
+    let active = true;
+    getPersistentCache<IPlan>('my_plan').then((cached) => {
+      if (active && cached) {
+        setPlan((prev) => prev || cached);
+        setLoading(false);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const fetchPlan = useCallback(async () => {
     try {
-      setLoading(true);
-      const res = await workoutService.getMyPlan();
+      if (!getMemoryCache('my_plan')) {
+        setLoading(true);
+      }
+      const res = await workoutService.getMyPlan(true);
       if (res.success && res.data) {
         setPlan(res.data);
+        setCache('my_plan', res.data);
+        if (res.todayWorkout) {
+          setCache('home_today_workout', res.todayWorkout);
+        }
       }
     } catch {
       // Quiet fallback
@@ -107,21 +130,7 @@ export const MyPlanScreen: React.FC<Props> = ({ navigation }) => {
     <SafeAreaView style={[styles.container, { backgroundColor: themeColors.background }]}>
       {/* Header */}
       <View style={[styles.header, { borderBottomColor: themeColors.border }]}>
-        <TouchableOpacity
-          style={[styles.backButton, { backgroundColor: themeColors.surfaceSecondary }]}
-          onPress={() => {
-            if (navigation.canGoBack()) {
-              navigation.goBack();
-            } else {
-              navigation.navigate('Main');
-            }
-          }}
-          activeOpacity={0.7}
-        >
-          <View style={{ transform: [{ rotate: '180deg' }] }}>
-            <ArrowRightIcon size={20} color={themeColors.textHeading} />
-          </View>
-        </TouchableOpacity>
+        <BackButton />
         <Text style={[styles.headerTitle, { color: themeColors.textHeading }]}>
           {t('myPlanTitle')}
         </Text>
@@ -140,11 +149,8 @@ export const MyPlanScreen: React.FC<Props> = ({ navigation }) => {
       </View>
 
       {loading && !refreshing ? (
-        <View style={styles.centerContainer}>
-          <ActivityIndicator size="large" color="#FE2E31" />
-          <Text style={[styles.loadingText, { color: themeColors.textSecondary }]}>
-            Loading your training schedule...
-          </Text>
+        <View style={{ paddingTop: 12 }}>
+          <SkeletonCardList count={4} />
         </View>
       ) : (
         <ScrollView

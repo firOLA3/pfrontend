@@ -16,9 +16,12 @@ import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../../types/navigation.types';
 import { workoutService, ISessionRecord } from '../../services/workout.service';
 import { useAppPreferences } from '../../context/PreferencesContext';
+import { BackButton } from '../../components/common/BackButton';
+import { SkeletonCardList } from '../../components/common/Motion';
+import { hapticSelect } from '../../utils/haptics.util';
+import { getMemoryCache, getPersistentCache, setCache } from '../../utils/cache.util';
 import { colors } from '../../theme';
 import {
-  BackArrowIcon,
   CloseIcon,
   FlameIcon,
   ProgressTabIcon,
@@ -36,14 +39,29 @@ type StatusFilter = 'all' | 'completed' | 'abandoned';
 
 export const WorkoutHistoryScreen: React.FC<Props> = ({ navigation }) => {
   const { themeColors, t } = useAppPreferences();
-  const [allSessions, setAllSessions] = useState<ISessionRecord[]>([]);
+  const initialHistory = getMemoryCache<{ data: ISessionRecord[]; total: number }>('workout_history_list');
+  const [allSessions, setAllSessions] = useState<ISessionRecord[]>(() => initialHistory?.data ?? []);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [selectedSession, setSelectedSession] = useState<ISessionRecord | null>(null);
   const [noteInput, setNoteInput] = useState('');
   const [savingNote, setSavingNote] = useState(false);
-  const [loading, setLoading] = useState<boolean>(true);
+  const [loading, setLoading] = useState<boolean>(!initialHistory);
   const [refreshing, setRefreshing] = useState<boolean>(false);
-  const [totalCount, setTotalCount] = useState<number>(0);
+  const [totalCount, setTotalCount] = useState<number>(initialHistory?.total ?? 0);
+
+  useEffect(() => {
+    let active = true;
+    getPersistentCache<{ data: ISessionRecord[]; total: number }>('workout_history_list').then((cached) => {
+      if (active && cached) {
+        setAllSessions((prev) => (prev.length > 0 ? prev : cached.data));
+        setTotalCount((prev) => (prev > 0 ? prev : cached.total));
+        setLoading(false);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const buildSections = (list: ISessionRecord[]): MonthSection[] => {
     const groupMap: { [key: string]: ISessionRecord[] } = {};
@@ -64,11 +82,15 @@ export const WorkoutHistoryScreen: React.FC<Props> = ({ navigation }) => {
 
   const fetchHistory = useCallback(async () => {
     try {
-      setLoading(true);
+      if (!getMemoryCache('workout_history_list')) {
+        setLoading(true);
+      }
       const res = await workoutService.getSessions(1, 50);
       if (res.success && Array.isArray(res.data)) {
+        const total = res.total || res.data.length;
         setAllSessions(res.data);
-        setTotalCount(res.total || res.data.length);
+        setTotalCount(total);
+        setCache('workout_history_list', { data: res.data, total });
       }
     } catch {
       // Quiet fallback
@@ -188,20 +210,7 @@ export const WorkoutHistoryScreen: React.FC<Props> = ({ navigation }) => {
     >
       {/* Header (Figma #2353:1810) */}
       <View style={[styles.header, { borderBottomColor: themeColors.border }]}>
-        <TouchableOpacity
-          style={styles.backButton}
-          onPress={() => {
-            if (navigation.canGoBack()) {
-              navigation.goBack();
-            } else {
-              navigation.navigate('Main');
-            }
-          }}
-          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-          activeOpacity={0.7}
-        >
-          <BackArrowIcon size={24} color={themeColors.textHeading} />
-        </TouchableOpacity>
+        <BackButton />
 
         <View style={styles.headerCenter}>
           <Text style={[styles.headerTitle, { color: themeColors.textHeading }]}>
@@ -236,7 +245,10 @@ export const WorkoutHistoryScreen: React.FC<Props> = ({ navigation }) => {
                   backgroundColor: active ? '#FE2E31' : themeColors.surfaceSecondary,
                 },
               ]}
-              onPress={() => setStatusFilter(pill.id)}
+              onPress={() => {
+                hapticSelect();
+                setStatusFilter(pill.id);
+              }}
               activeOpacity={0.8}
             >
               <Text
@@ -253,8 +265,8 @@ export const WorkoutHistoryScreen: React.FC<Props> = ({ navigation }) => {
       </View>
 
       {loading && !refreshing ? (
-        <View style={styles.loaderCenter}>
-          <ActivityIndicator size="large" color={themeColors.primary} />
+        <View style={{ paddingTop: 12 }}>
+          <SkeletonCardList count={4} />
         </View>
       ) : (
         <SectionList

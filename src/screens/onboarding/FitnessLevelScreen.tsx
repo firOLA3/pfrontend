@@ -13,6 +13,7 @@ import { colors, spacing } from '../../theme';
 import { userService } from '../../services/user.service';
 import { useAuth } from '../../context/AuthContext';
 import { useAppPreferences } from '../../context/PreferencesContext';
+import { BackButton } from '../../components/common/BackButton';
 
 type Props = NativeStackScreenProps<OnboardingStackParamList, 'FitnessLevel'>;
 
@@ -78,12 +79,7 @@ export const FitnessLevelScreen: React.FC<Props> = ({ navigation }) => {
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: themeColors.background }]}>
       <View style={styles.header}>
-        <TouchableOpacity
-          style={[styles.backButton, { backgroundColor: themeColors.surfaceSecondary }]}
-          onPress={() => navigation.goBack()}
-        >
-          <Text style={[styles.backButtonText, { color: themeColors.textPrimary }]}>←</Text>
-        </TouchableOpacity>
+        <BackButton />
         {/* Progress indicator: Step 2 of 5 */}
         <View style={[styles.progressBarContainer, { backgroundColor: themeColors.surfaceSecondary }]}>
           <View style={[styles.progressBar, { width: '40%' }]} />

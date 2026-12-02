@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   View,
   Text,
@@ -7,6 +7,8 @@ import {
   TouchableOpacity,
   Image,
   Dimensions,
+  Animated,
+  Easing,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
@@ -19,7 +21,11 @@ import { useAuth } from '../../context/AuthContext';
 import { useAppPreferences } from '../../context/PreferencesContext';
 import { authService } from '../../services/auth.service';
 import { workoutService, ISessionRecord } from '../../services/workout.service';
+import { achievementService } from '../../services/achievement.service';
+import { notificationService } from '../../services/notification.service';
 import { IWorkout } from '../../types/workout.types';
+import { FadeSlideIn, ScalePressable } from '../../components/common/Motion';
+import { getMemoryCache, getPersistentCache, setCache } from '../../utils/cache.util';
 import {
   MenuIcon,
   BellIcon,
@@ -52,6 +58,8 @@ interface CircularRingProps {
   subColor?: string;
 }
 
+const AnimatedCircle = Animated.createAnimatedComponent(Circle);
+
 const CircularProgressRing: React.FC<CircularRingProps> = ({
   size = 120,
   strokeWidth = 7,
@@ -67,7 +75,23 @@ const CircularProgressRing: React.FC<CircularRingProps> = ({
   const radius = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radius;
   const clamped = Math.min(100, Math.max(0, percent));
-  const strokeDashoffset = circumference - (circumference * clamped) / 100;
+  const progressAnim = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    const anim = Animated.timing(progressAnim, {
+      toValue: clamped,
+      duration: 720,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: false,
+    });
+    anim.start();
+    return () => anim.stop();
+  }, [clamped, progressAnim]);
+
+  const strokeDashoffset = progressAnim.interpolate({
+    inputRange: [0, 100],
+    outputRange: [circumference, 0],
+  });
 
   return (
     <View style={[styles.ringContainer, { width: size, height: size }]}>
@@ -80,7 +104,7 @@ const CircularProgressRing: React.FC<CircularRingProps> = ({
           strokeWidth={strokeWidth}
           fill="none"
         />
-        <Circle
+        <AnimatedCircle
           cx={size / 2}
           cy={size / 2}
           r={radius}
@@ -108,8 +132,12 @@ const CircularProgressRing: React.FC<CircularRingProps> = ({
 export const HomeScreen: React.FC<Props> = ({ navigation }) => {
   const { user, updateUser } = useAuth();
   const { isDark, themeColors } = useAppPreferences();
-  const [todayWorkout, setTodayWorkout] = useState<IWorkout | null>(null);
-  const [sessions, setSessions] = useState<ISessionRecord[]>([]);
+  const [todayWorkout, setTodayWorkout] = useState<IWorkout | null>(
+    () => getMemoryCache<IWorkout>('home_today_workout')
+  );
+  const [sessions, setSessions] = useState<ISessionRecord[]>(
+    () => getMemoryCache<ISessionRecord[]>('home_sessions') ?? []
+  );
 
   // Time of day greeting
   const currentHour = new Date().getHours();
@@ -117,26 +145,61 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
     currentHour < 12 ? 'Good Morning' : currentHour < 18 ? 'Good Afternoon' : 'Good Evening';
   const displayName = user?.name ? user.name.split(' ')[0] : 'Athlete';
 
-  // Refresh user data & sessions whenever the screen comes into focus
+  // Hydrate persistent caches immediately on cold mount before background network refresh
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      const [cachedWorkout, cachedSessions] = await Promise.all([
+        getPersistentCache<IWorkout>('home_today_workout'),
+        getPersistentCache<ISessionRecord[]>('home_sessions'),
+      ]);
+      if (!active) return;
+      if (cachedWorkout) setTodayWorkout((prev) => prev || cachedWorkout);
+      if (cachedSessions?.length) setSessions((prev) => (prev.length > 0 ? prev : cachedSessions));
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Refresh user data, sessions & today's plan in parallel whenever Home comes into focus
   useFocusEffect(
     useCallback(() => {
       let isMounted = true;
       const loadFreshData = async () => {
         try {
-          const [meRes, sessionsRes] = await Promise.all([
+          const [meRes, sessionsRes, planRes] = await Promise.all([
             authService.getMe().catch(() => null),
             workoutService.getSessions(1, 20).catch(() => null),
+            workoutService.getMyPlan(true).catch(() => null),
           ]);
-          if (isMounted) {
-            if (meRes?.success && meRes.data) {
-              updateUser(meRes.data);
+          if (!isMounted) return;
+
+          if (meRes?.success && meRes.data) {
+            updateUser(meRes.data);
+          }
+          if (sessionsRes?.success && Array.isArray(sessionsRes.data)) {
+            setSessions(sessionsRes.data);
+            setCache('home_sessions', sessionsRes.data);
+          }
+          if (planRes?.success && planRes.data) {
+            setCache('my_plan', planRes.data);
+            if (planRes.todayWorkout) {
+              setTodayWorkout(planRes.todayWorkout);
+              setCache('home_today_workout', planRes.todayWorkout);
+              return;
             }
-            if (sessionsRes?.success && Array.isArray(sessionsRes.data)) {
-              setSessions(sessionsRes.data);
+          }
+
+          if (!getMemoryCache<IWorkout>('home_today_workout')) {
+            const fallback = await workoutService.getWorkouts({ featured: true, limit: 1 }).catch(() => null);
+            if (isMounted && fallback?.success && fallback.data.length > 0) {
+              setTodayWorkout(fallback.data[0]);
+              setCache('home_today_workout', fallback.data[0]);
             }
           }
         } catch {
-          // Silent fallback
+          // Silent fallback preserves cached view
         }
       };
       loadFreshData();
@@ -146,50 +209,45 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
     }, [updateUser])
   );
 
+  // Low-priority background prefetch for Explore, Progress, Achievements & Notifications
   useEffect(() => {
-    const fetchTodayWorkout = async () => {
-      try {
-        // 1. Personalized Plan
-        const planRes = await workoutService.getMyPlan().catch(() => null);
-        if (planRes?.success && planRes.data?.schedule?.length > 0) {
-          const daysOfWeek = [
-            'sunday',
-            'monday',
-            'tuesday',
-            'wednesday',
-            'thursday',
-            'friday',
-            'saturday',
-          ];
-          const todayKey = daysOfWeek[new Date().getDay()];
-          const todaySchedule = planRes.data.schedule.find((s) => s.dayOfWeek === todayKey);
-
-          const activeWorkoutDay =
-            todaySchedule && !todaySchedule.isRestDay && todaySchedule.workoutSlug
-              ? todaySchedule
-              : planRes.data.schedule.find((s) => !s.isRestDay && s.workoutSlug);
-
-          if (activeWorkoutDay?.workoutSlug) {
-            const workoutRes = await workoutService
-              .getWorkoutBySlug(activeWorkoutDay.workoutSlug)
-              .catch(() => null);
-            if (workoutRes?.success && workoutRes.data) {
-              setTodayWorkout(workoutRes.data);
-              return;
+    const timer = setTimeout(() => {
+      if (!getMemoryCache('explore_workouts_all')) {
+        workoutService
+          .getWorkouts({ limit: 20 })
+          .then((res) => {
+            if (res?.success) {
+              setCache('explore_workouts_all', { data: res.data, total: res.total || res.data.length });
             }
-          }
-        }
-
-        // 2. Featured fallback
-        const res = await workoutService.getWorkouts({ featured: true, limit: 1 });
-        if (res.success && res.data.length > 0) {
-          setTodayWorkout(res.data[0]);
-        }
-      } catch {
-        // Silent fallback
+          })
+          .catch(() => {});
       }
-    };
-    fetchTodayWorkout();
+      if (!getMemoryCache('progress_stats_week')) {
+        workoutService
+          .getSessionStats('week')
+          .then((res) => {
+            if (res?.success && res.data) setCache('progress_stats_week', res.data);
+          })
+          .catch(() => {});
+      }
+      if (!getMemoryCache('achievements_data')) {
+        achievementService
+          .getAchievements()
+          .then((res) => {
+            if (res?.success && res.data) setCache('achievements_data', res.data);
+          })
+          .catch(() => {});
+      }
+      if (!getMemoryCache('notifications_list')) {
+        notificationService
+          .getNotifications()
+          .then((res) => {
+            if (res?.success && res.data) setCache('notifications_list', res.data);
+          })
+          .catch(() => {});
+      }
+    }, 550);
+    return () => clearTimeout(timer);
   }, []);
 
   // Compute workouts completed this calendar week (Monday to Sunday)
@@ -240,103 +298,111 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
       >
         {/* 1. Top Header Bar (Figma #2174:1993) */}
         <View style={styles.topBar}>
-          <TouchableOpacity
+          <ScalePressable
             style={styles.iconButton}
+            pressedScale={0.9}
+            haptic="light"
             onPress={() => navigation.navigate('Menu')}
-            activeOpacity={0.7}
           >
             <MenuIcon size={24} color={themeColors.textPrimary} />
-          </TouchableOpacity>
-          <TouchableOpacity
+          </ScalePressable>
+          <ScalePressable
             style={styles.iconButton}
+            pressedScale={0.9}
+            haptic="light"
             onPress={() => navigation.navigate('Notifications')}
-            activeOpacity={0.7}
           >
             <BellIcon size={24} color={themeColors.textPrimary} />
-          </TouchableOpacity>
+          </ScalePressable>
         </View>
 
         {/* 2. Greeting Block (Figma #2172:1527) */}
-        <View style={styles.greetingBlock}>
-          <Text style={[styles.greetingTitle, { color: themeColors.textPrimary }]}>
-            {timeGreeting}, {displayName}
-          </Text>
-          <Text style={[styles.greetingSubtitle, { color: themeColors.textMuted }]}>
-            {goalSubtitle}
-          </Text>
-        </View>
+        <FadeSlideIn delay={0} offset={8}>
+          <View style={styles.greetingBlock}>
+            <Text style={[styles.greetingTitle, { color: themeColors.textPrimary }]}>
+              {timeGreeting}, {displayName}
+            </Text>
+            <Text style={[styles.greetingSubtitle, { color: themeColors.textMuted }]}>
+              {goalSubtitle}
+            </Text>
+          </View>
+        </FadeSlideIn>
 
         {/* 3. Today's Workout Card (Figma #2172:1581) */}
-        <LinearGradient
-          colors={isDark ? ['#281316', '#18181E'] : ['#FFF5F5', '#FFFFFF']}
-          start={{ x: 1, y: 0 }}
-          end={{ x: 0, y: 1 }}
-          style={[styles.todayCard, { borderColor: themeColors.border }]}
-        >
-          <View style={styles.todayTopRow}>
-            {/* Left Content Column */}
-            <View style={styles.todayLeftCol}>
-              <Text style={styles.todayLabel}>Today’s Workout</Text>
-              <Text style={[styles.todayTitle, { color: themeColors.textPrimary }]} numberOfLines={2}>
-                {workoutTitle}
-              </Text>
-
-              {/* Tag Pills Row 1 */}
-              <View style={styles.pillRow}>
-                <View style={[styles.pillBadge, { backgroundColor: themeColors.primarySoft }]}>
-                  <TimeIcon size={12} color="#FE2E31" style={{ marginRight: 3 }} />
-                  <Text style={[styles.pillText, { color: themeColors.textMuted }]}>
-                    {workoutDuration} min
-                  </Text>
-                </View>
-                <View style={[styles.pillBadge, { backgroundColor: themeColors.primarySoft }]}>
-                  <CaloriesIcon size={12} color="#FE2E31" style={{ marginRight: 3 }} />
-                  <Text style={[styles.pillText, { color: themeColors.textMuted }]}>
-                    {workoutCalories} kcal
-                  </Text>
-                </View>
-              </View>
-
-              {/* Tag Pills Row 2 */}
-              <View style={[styles.pillRow, { marginTop: 6 }]}>
-                <View style={[styles.pillBadge, { backgroundColor: themeColors.primarySoft }]}>
-                  <LevelIcon size={12} color="#FE2E31" style={{ marginRight: 3 }} />
-                  <Text style={[styles.pillText, { color: themeColors.textMuted }]}>
-                    {workoutDifficulty}
-                  </Text>
-                </View>
-              </View>
-            </View>
-
-            {/* Right Athlete Image (Figma #2172:1275) */}
-            <View style={styles.todayImageContainer}>
-              <Image
-                source={require('../../../assets/figma/workout-runner.png')}
-                style={styles.todayRunnerImage}
-                resizeMode="contain"
-              />
-            </View>
-          </View>
-
-          {/* Start Workout Button (Figma #2172:1566) */}
-          <TouchableOpacity
-            style={styles.startWorkoutButton}
-            activeOpacity={0.88}
-            onPress={() =>
-              navigation.navigate('WorkoutPlayer', {
-                workoutSlug,
-                workoutTitle,
-                durationMinutes: workoutDuration,
-              })
-            }
+        <FadeSlideIn delay={55} offset={14}>
+          <LinearGradient
+            colors={isDark ? ['#281316', '#18181E'] : ['#FFF5F5', '#FFFFFF']}
+            start={{ x: 1, y: 0 }}
+            end={{ x: 0, y: 1 }}
+            style={[styles.todayCard, { borderColor: themeColors.border }]}
           >
-            <PlayIcon size={28} color="#FE2E31" />
-            <Text style={styles.startWorkoutText}>Start Workout</Text>
-          </TouchableOpacity>
-        </LinearGradient>
+            <View style={styles.todayTopRow}>
+              {/* Left Content Column */}
+              <View style={styles.todayLeftCol}>
+                <Text style={styles.todayLabel}>Today’s Workout</Text>
+                <Text style={[styles.todayTitle, { color: themeColors.textPrimary }]} numberOfLines={2}>
+                  {workoutTitle}
+                </Text>
+
+                {/* Tag Pills Row 1 */}
+                <View style={styles.pillRow}>
+                  <View style={[styles.pillBadge, { backgroundColor: themeColors.primarySoft }]}>
+                    <TimeIcon size={12} color="#FE2E31" style={{ marginRight: 3 }} />
+                    <Text style={[styles.pillText, { color: themeColors.textMuted }]}>
+                      {workoutDuration} min
+                    </Text>
+                  </View>
+                  <View style={[styles.pillBadge, { backgroundColor: themeColors.primarySoft }]}>
+                    <CaloriesIcon size={12} color="#FE2E31" style={{ marginRight: 3 }} />
+                    <Text style={[styles.pillText, { color: themeColors.textMuted }]}>
+                      {workoutCalories} kcal
+                    </Text>
+                  </View>
+                </View>
+
+                {/* Tag Pills Row 2 */}
+                <View style={[styles.pillRow, { marginTop: 6 }]}>
+                  <View style={[styles.pillBadge, { backgroundColor: themeColors.primarySoft }]}>
+                    <LevelIcon size={12} color="#FE2E31" style={{ marginRight: 3 }} />
+                    <Text style={[styles.pillText, { color: themeColors.textMuted }]}>
+                      {workoutDifficulty}
+                    </Text>
+                  </View>
+                </View>
+              </View>
+
+              {/* Right Athlete Image (Figma #2172:1275) */}
+              <View style={styles.todayImageContainer}>
+                <Image
+                  source={require('../../../assets/figma/workout-runner.png')}
+                  style={styles.todayRunnerImage}
+                  resizeMode="contain"
+                />
+              </View>
+            </View>
+
+            {/* Start Workout Button (Figma #2172:1566) */}
+            <ScalePressable
+              style={styles.startWorkoutButton}
+              pressedScale={0.96}
+              haptic="medium"
+              onPress={() =>
+                navigation.navigate('WorkoutPlayer', {
+                  workoutSlug,
+                  workoutTitle,
+                  durationMinutes: workoutDuration,
+                })
+              }
+            >
+              <PlayIcon size={28} color="#FE2E31" />
+              <Text style={styles.startWorkoutText}>Start Workout</Text>
+            </ScalePressable>
+          </LinearGradient>
+        </FadeSlideIn>
 
         {/* 4. Circular Progress Cards Row (Figma #2175:2153) */}
-        <View style={styles.statsRow}>
+        <FadeSlideIn delay={115} offset={14}>
+          <View style={styles.statsRow}>
           {/* Card 1: Calories Burned (Figma #2174:1679) */}
           <View
             style={[
@@ -385,24 +451,27 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
             />
           </View>
         </View>
+        </FadeSlideIn>
 
         {/* 5. Activity Overview Section (Figma #2174:1991) */}
+        <FadeSlideIn delay={175} offset={14}>
         <View style={styles.activitySection}>
           <View style={styles.activityHeaderRow}>
             <Text style={[styles.activityTitle, { color: themeColors.textPrimary }]}>
               Activity Overview
             </Text>
-            <TouchableOpacity
+            <ScalePressable
               style={[
                 styles.todayPill,
                 { backgroundColor: themeColors.surface, borderColor: themeColors.border },
               ]}
-              activeOpacity={0.8}
+              pressedScale={0.94}
+              haptic="light"
               onPress={() => navigation.navigate('WorkoutHistory')}
             >
               <Text style={[styles.todayPillText, { color: themeColors.textPrimary }]}>Today</Text>
               <ArrowRightIcon size={14} color={themeColors.textPrimary} />
-            </TouchableOpacity>
+            </ScalePressable>
           </View>
 
           {/* Activity Chart Card (Figma #2174:1990) */}
@@ -445,6 +514,7 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
             </View>
           </View>
         </View>
+        </FadeSlideIn>
       </ScrollView>
     </SafeAreaView>
   );

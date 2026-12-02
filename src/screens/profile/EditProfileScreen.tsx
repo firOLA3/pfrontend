@@ -22,6 +22,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useAppPreferences } from '../../context/PreferencesContext';
 import { userService } from '../../services/user.service';
 import { UserAvatar } from '../../components/common/UserAvatar';
+import { BackButton } from '../../components/common/BackButton';
 import {
   ArrowRightIcon,
   CameraIcon,
@@ -291,21 +292,7 @@ export const EditProfileScreen: React.FC<Props> = ({ navigation }) => {
     <SafeAreaView style={[styles.container, { backgroundColor: themeColors.background }]}>
       {/* Top Header Bar (Figma #2426:1469) */}
       <View style={[styles.header, { borderBottomColor: themeColors.border }]}>
-        <TouchableOpacity
-          style={[styles.backButton, { backgroundColor: themeColors.surfaceSecondary }]}
-          onPress={() => {
-            if (navigation.canGoBack()) {
-              navigation.goBack();
-            } else {
-              navigation.navigate('Main');
-            }
-          }}
-          activeOpacity={0.7}
-        >
-          <View style={{ transform: [{ rotate: '180deg' }] }}>
-            <ArrowRightIcon size={20} color={themeColors.textHeading} />
-          </View>
-        </TouchableOpacity>
+        <BackButton />
         <Text style={[styles.headerTitle, { color: themeColors.textHeading }]}>
           {t('editProfileTitle')}
         </Text>
