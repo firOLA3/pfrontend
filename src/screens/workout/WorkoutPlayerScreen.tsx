@@ -8,6 +8,7 @@ import {
   Image,
   Alert,
   AppState,
+  Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useKeepAwake } from 'expo-keep-awake';
@@ -19,6 +20,12 @@ import { useAppPreferences } from '../../context/PreferencesContext';
 import { colors, spacing } from '../../theme';
 import { apiRequest, API_BASE_URL } from '../../services/api';
 import { workoutService } from '../../services/workout.service';
+import { healthService } from '../../services/health.service';
+import {
+  calculateCaloriesForSeconds,
+  clampBackgroundElapsedSeconds,
+  resolveUserWeightKg,
+} from '../../utils/workoutMetrics.util';
 import { PauseIcon, CloseIcon, CheckIcon, FlameIcon, TrophyMenuIcon } from '../../components/icons';
 import { ExerciseMediaViewer } from '../../components/exercise/ExerciseMediaViewer';
 
@@ -198,7 +205,7 @@ export const WorkoutPlayerScreen: React.FC<Props> = ({ navigation, route }) => {
   const nextStep = steps[currentStepIndex + 1];
 
   const hasSavedWeight = Boolean(user?.onboarding?.weightKg);
-  const userWeight = user?.onboarding?.weightKg || 70; // fallback to 70kg estimate
+  const userWeight = resolveUserWeightKg(user?.onboarding?.weightKg);
 
   const backgroundedAtRef = useRef<number | null>(null);
   const liveRef = useRef({
@@ -239,10 +246,7 @@ export const WorkoutPlayerScreen: React.FC<Props> = ({ navigation, route }) => {
       }
 
       if (nextState === 'active' && backgroundedAtRef.current) {
-        const elapsedBg = Math.max(
-          0,
-          Math.min(7200, Math.floor((Date.now() - backgroundedAtRef.current) / 1000))
-        );
+        const elapsedBg = clampBackgroundElapsedSeconds(backgroundedAtRef.current);
         backgroundedAtRef.current = null;
         if (
           elapsedBg <= 0 ||
@@ -266,7 +270,9 @@ export const WorkoutPlayerScreen: React.FC<Props> = ({ navigation, route }) => {
         } else if (live.state === 'exercise') {
           const activeBurnSec =
             live.step.type === 'timed' ? Math.min(elapsedBg, live.exerciseSeconds) : elapsedBg;
-          setTotalCaloriesBurned((prev) => prev + ((live.step.met * live.userWeight) / 3600) * activeBurnSec);
+          setTotalCaloriesBurned(
+            (prev) => prev + calculateCaloriesForSeconds(live.step.met, live.userWeight, activeBurnSec)
+          );
 
           if (live.step.type === 'timed') {
             const rem = live.exerciseSeconds - elapsedBg;
@@ -306,8 +312,7 @@ export const WorkoutPlayerScreen: React.FC<Props> = ({ navigation, route }) => {
           return prev - 1;
         });
       } else if (state === 'exercise') {
-        // Calorie calculation: MET * weightKg * (seconds / 3600)
-        const burnPerSec = (step.met * userWeight) / 3600;
+        const burnPerSec = calculateCaloriesForSeconds(step.met, userWeight, 1);
         setTotalCaloriesBurned((prev) => prev + burnPerSec);
 
         if (step.type === 'timed') {
@@ -385,6 +390,23 @@ export const WorkoutPlayerScreen: React.FC<Props> = ({ navigation, route }) => {
     };
 
     try {
+      if (
+        Platform.OS === 'android' &&
+        user?.devices?.googleFit &&
+        user?.devices?.writeWorkouts &&
+        totalElapsedSeconds > 0
+      ) {
+        healthService
+          .writeWorkoutSession({
+            clientRecordId: sessionIdRef.current,
+            title: workoutTitle,
+            durationSeconds: totalElapsedSeconds,
+            caloriesBurned: Math.round(totalCaloriesBurned),
+            completedAtIso: sessionRecord.completedAt,
+          })
+          .catch(() => {});
+      }
+
       // 1. Live server synchronization
       const res = await workoutService.saveSession(sessionRecord);
       if (res.success && res.stats) {

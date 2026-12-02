@@ -18,6 +18,7 @@ import { ChallengeDetail } from '../../types/community.types';
 import { useAuth } from '../../context/AuthContext';
 import { useAppPreferences } from '../../context/PreferencesContext';
 import { communityService } from '../../services/community.service';
+import { healthService } from '../../services/health.service';
 import { ScreenHeader } from '../../components/common/ScreenHeader';
 import { UserAvatar } from '../../components/common/UserAvatar';
 
@@ -103,7 +104,7 @@ export const ChallengeDetailScreen: React.FC<Props> = ({ navigation, route }) =>
       if (!stepsConnected) {
         Alert.alert(
           'Connect Health Steps',
-          'Step challenges require synced Apple Health or Google Fit activity (manual steps cannot be scored). Open Connected Devices?',
+          'Step challenges require synced Health Connect or Apple Health activity (manual steps cannot be scored). Open Connected Devices?',
           [
             { text: 'Cancel', style: 'cancel' },
             {
@@ -115,12 +116,35 @@ export const ChallengeDetailScreen: React.FC<Props> = ({ navigation, route }) =>
         return;
       }
 
+      if (Platform.OS !== 'android') {
+        Alert.alert(
+          'HealthKit Not Linked',
+          'Automated iOS HealthKit step verification requires an Apple HealthKit build.'
+        );
+        return;
+      }
+
       try {
         setBusy(true);
-        const source = Platform.OS === 'ios' ? 'apple_health' : 'google_fit';
+        const stepsRes = await healthService.getTodayStepsForChallenge();
+        if (!stepsRes.ok) {
+          Alert.alert(
+            'Health Connect Sync Needed',
+            stepsRes.message || 'Unable to read steps from Android Health Connect.',
+            [
+              { text: 'Cancel', style: 'cancel' },
+              {
+                text: 'Connected Devices',
+                onPress: () => navigation.navigate('ConnectedDevices'),
+              },
+            ]
+          );
+          return;
+        }
+
         const res = await communityService.checkInChallenge(challenge.slug, {
-          value: 10500,
-          source,
+          value: stepsRes.steps,
+          source: 'health_connect',
         });
         Alert.alert('Check-In Complete', res.message);
         await loadDetail();

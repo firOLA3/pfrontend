@@ -6,7 +6,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 const getBaseUrl = (): string => {
   const envUrl = process.env.EXPO_PUBLIC_API_URL?.trim();
   if (envUrl) {
-    return envUrl.replace(/\/+$/, '');
+    const clean = envUrl.replace(/\/+$/, '');
+    return clean.endsWith('/api') ? clean : `${clean}/api`;
   }
 
   if (Platform.OS === 'web') {
@@ -58,13 +59,31 @@ const isTransientNetworkError = (err: unknown): boolean => {
 const formatTransportError = (err: unknown): Error => {
   if (isTransientNetworkError(err)) {
     const serverHost = API_BASE_URL.replace(/\/api\/?$/, '');
-    const friendly = new Error(
-      `Unable to reach PulseFit server (${serverHost}). Make sure your phone and PC share Wi-Fi (not guest/isolated Wi-Fi) and the backend is running.`
-    );
+    const isCloudServer = serverHost.startsWith('https://');
+    const hint = isCloudServer
+      ? 'Check your internet connection or wait a moment if the server is waking up.'
+      : 'Make sure your phone and PC share Wi-Fi (not guest/isolated Wi-Fi) and the backend is running.';
+    const friendly = new Error(`Unable to reach PulseFit server (${serverHost}). ${hint}`);
     (friendly as any).isNetworkError = true;
     return friendly;
   }
   return err instanceof Error ? err : new Error(String(err || 'Network error'));
+};
+
+const parseResponseJson = async (response: Response): Promise<any> => {
+  const rawText = await response.text();
+  if (!rawText) {
+    return {};
+  }
+  try {
+    return JSON.parse(rawText);
+  } catch {
+    return {
+      message: response.ok
+        ? rawText
+        : `Server returned an unexpected response (HTTP ${response.status}).`,
+    };
+  }
 };
 
 export interface ApiRequestOptions {
@@ -115,7 +134,7 @@ export async function apiRequest<T = any>(
     }
   }
 
-  const data = await response.json();
+  const data = await parseResponseJson(response);
 
   if (!response.ok) {
     // If access token expired, attempt refresh
@@ -130,7 +149,7 @@ export async function apiRequest<T = any>(
           });
 
           if (refreshRes.ok) {
-            const refreshData = await refreshRes.json();
+            const refreshData = await parseResponseJson(refreshRes);
             if (refreshData.tokens?.accessToken) {
               await AsyncStorage.setItem('@pulsefit_access_token', refreshData.tokens.accessToken);
               if (refreshData.tokens?.refreshToken) {
@@ -143,11 +162,22 @@ export async function apiRequest<T = any>(
                 headers: requestHeaders,
                 body: body ? JSON.stringify(body) : undefined,
               });
-              return (await retryRes.json()) as T;
+              const retryData = await parseResponseJson(retryRes);
+              if (!retryRes.ok) {
+                const retryErr = new Error(
+                  retryData.message || `Request failed with status ${retryRes.status}`
+                );
+                (retryErr as any).status = retryRes.status;
+                (retryErr as any).data = retryData;
+                throw retryErr;
+              }
+              return retryData as T;
             }
           }
-        } catch {
-          // Token refresh failed
+        } catch (refreshError) {
+          if ((refreshError as any)?.status) {
+            throw refreshError;
+          }
         }
       }
     }

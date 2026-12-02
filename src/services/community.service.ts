@@ -266,7 +266,7 @@ export const communityService = {
     slug: string,
     payload: {
       value: number;
-      source: 'apple_health' | 'google_fit' | 'workout_session' | 'manual';
+      source: 'apple_health' | 'google_fit' | 'health_connect' | 'workout_session' | 'manual';
       dateKey?: string;
     }
   ): Promise<{

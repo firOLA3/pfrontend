@@ -14,6 +14,7 @@ import { OnboardingStackParamList } from '../../types/navigation.types';
 import { colors, spacing } from '../../theme';
 import { userService } from '../../services/user.service';
 import { notificationService } from '../../services/notification.service';
+import { healthService } from '../../services/health.service';
 import { useAuth } from '../../context/AuthContext';
 import { useAppPreferences } from '../../context/PreferencesContext';
 import { BellIcon } from '../../components/icons';
@@ -43,6 +44,19 @@ export const PermissionsScreen: React.FC<Props> = ({ navigation }) => {
       }
     } else {
       await notificationService.cancelAllReminders();
+    }
+
+    if (healthKitAllowed && Platform.OS === 'android') {
+      await healthService
+        .syncHealthMetrics(
+          {
+            readSteps: true,
+            readCalories: true,
+            writeWorkouts: true,
+          },
+          { promptPermissions: true }
+        )
+        .catch(() => {});
     }
 
     userService
@@ -140,7 +154,7 @@ export const PermissionsScreen: React.FC<Props> = ({ navigation }) => {
               />
             </View>
             <Text style={[styles.cardTitle, { color: themeColors.textPrimary }]}>
-              {Platform.OS === 'ios' ? 'Apple Health' : 'Health Sync'}
+              {Platform.OS === 'ios' ? 'Apple Health' : 'Health Connect'}
             </Text>
             <Text style={[styles.cardDescription, { color: themeColors.textSecondary }]}>
               Sync your active calories, steps, and heart rate so your daily rings fill automatically.

@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { reportClientError } from '../../services/telemetry.service';
 
 interface Props {
   children: React.ReactNode;
@@ -30,6 +31,7 @@ export class AppErrorBoundary extends React.Component<Props, State> {
 
   componentDidCatch(error: Error, info: React.ErrorInfo) {
     console.error('AppErrorBoundary caught error:', error, info?.componentStack);
+    reportClientError(error, { isFatal: true, screen: 'AppErrorBoundary' }).catch(() => {});
   }
 
   handleRetry = () => {

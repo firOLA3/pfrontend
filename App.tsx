@@ -8,8 +8,10 @@ import { AuthProvider } from './src/context/AuthContext';
 import { PreferencesProvider, useAppPreferences } from './src/context/PreferencesContext';
 import { RootNavigator } from './src/navigation/RootNavigator';
 import { AppErrorBoundary } from './src/components/common/AppErrorBoundary';
+import { installGlobalErrorHandler } from './src/services/telemetry.service';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
+installGlobalErrorHandler();
 
 const AppShell: React.FC = () => {
   const { isDark, themeColors } = useAppPreferences();

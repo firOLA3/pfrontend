@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -16,6 +16,7 @@ import { RootStackParamList } from '../../types/navigation.types';
 import { useAuth } from '../../context/AuthContext';
 import { useAppPreferences } from '../../context/PreferencesContext';
 import { userService } from '../../services/user.service';
+import { healthService, HealthSyncResult } from '../../services/health.service';
 import { ArrowRightIcon, DevicesIcon } from '../../components/icons';
 import { colors, spacing } from '../../theme';
 
@@ -26,7 +27,7 @@ export const ConnectedDevicesScreen: React.FC<Props> = ({ navigation }) => {
   const { themeColors, t } = useAppPreferences();
 
   const isIos = Platform.OS === 'ios';
-  const platformHealthName = isIos ? 'Apple Health' : 'Google Fit';
+  const platformHealthName = isIos ? 'Apple Health' : 'Health Connect';
 
   const defaultDevices = {
     appleHealth: isIos,
@@ -46,8 +47,22 @@ export const ConnectedDevicesScreen: React.FC<Props> = ({ navigation }) => {
 
   const [isSyncing, setIsSyncing] = useState(false);
   const [isUpdating, setIsUpdating] = useState(false);
+  const [healthSnapshot, setHealthSnapshot] = useState<HealthSyncResult | null>(null);
 
   const isConnected = isIos ? devices.appleHealth : devices.googleFit;
+
+  useEffect(() => {
+    if (!isIos && devices.googleFit) {
+      healthService
+        .syncHealthMetrics(devices, { promptPermissions: false })
+        .then((res) => {
+          if (res.available) {
+            setHealthSnapshot(res);
+          }
+        })
+        .catch(() => {});
+    }
+  }, []);
 
   const persistChange = async (updated: typeof devices) => {
     try {
@@ -72,29 +87,100 @@ export const ConnectedDevicesScreen: React.FC<Props> = ({ navigation }) => {
     };
     setDevices(updated);
     await persistChange(updated);
+
+    if (nextState && !isIos) {
+      const res = await healthService.syncHealthMetrics(updated, { promptPermissions: true });
+      if (res.available) {
+        setHealthSnapshot(res);
+      } else if (res.providerMissing) {
+        Alert.alert(
+          'Health Connect Required',
+          res.message || 'Install Google Health Connect from Play Store or Android Settings.',
+          [
+            { text: 'OK', style: 'cancel' },
+            { text: 'Open Settings', onPress: () => healthService.openSettings() },
+          ]
+        );
+      }
+    } else if (!nextState) {
+      setHealthSnapshot(null);
+    }
   };
 
   const togglePermission = async (key: keyof typeof devices) => {
+    const nextVal = !devices[key];
     const updated = {
       ...devices,
-      [key]: !devices[key],
+      [key]: nextVal,
     };
     setDevices(updated);
     await persistChange(updated);
+
+    if (nextVal && !isIos && isConnected) {
+      const res = await healthService.syncHealthMetrics(updated, { promptPermissions: true });
+      if (res.available) {
+        setHealthSnapshot(res);
+      }
+    }
   };
 
   const handleSyncNow = async () => {
     try {
       setIsSyncing(true);
-      // Simulate/trigger healthkit data refresh
-      await new Promise((resolve) => setTimeout(resolve, 800));
+      if (!isIos) {
+        const res = await healthService.syncHealthMetrics(devices, { promptPermissions: true });
+        if (!res.available) {
+          Alert.alert(
+            res.providerMissing ? 'Health Connect Needed' : 'Health Connect Unavailable',
+            res.message || 'Unable to connect to Android Health Connect on this device.',
+            res.providerMissing
+              ? [
+                  { text: 'OK', style: 'cancel' },
+                  { text: 'Open Settings', onPress: () => healthService.openSettings() },
+                ]
+              : undefined
+          );
+          return;
+        }
+        setHealthSnapshot(res);
+
+        const updated = {
+          ...devices,
+          lastSyncDate: new Date().toISOString(),
+        };
+        setDevices(updated);
+        await persistChange(updated);
+
+        const summaryParts: string[] = [];
+        if (typeof res.stepsToday === 'number') {
+          summaryParts.push(`${res.stepsToday.toLocaleString()} steps`);
+        }
+        if (typeof res.activeCaloriesToday === 'number') {
+          summaryParts.push(`${res.activeCaloriesToday.toLocaleString()} kcal`);
+        }
+        if (typeof res.averageHeartRate === 'number') {
+          summaryParts.push(`${res.averageHeartRate} BPM avg`);
+        }
+        if (typeof res.latestWeightKg === 'number') {
+          summaryParts.push(`${res.latestWeightKg} kg`);
+        }
+
+        Alert.alert(
+          'Health Connect Synced',
+          summaryParts.length > 0
+            ? `Today’s synced metrics: ${summaryParts.join(' · ')}.`
+            : 'Health Connect permissions are active cleanly.'
+        );
+        return;
+      }
+
       const updated = {
         ...devices,
         lastSyncDate: new Date().toISOString(),
       };
       setDevices(updated);
       await persistChange(updated);
-      Alert.alert('Health Sync Complete', `${platformHealthName} data successfully synchronized.`);
+      Alert.alert('Health Sync Complete', `${platformHealthName} preferences saved.`);
     } catch {
       Alert.alert('Sync Error', 'Could not sync health metrics at this time.');
     } finally {
@@ -279,6 +365,41 @@ export const ConnectedDevicesScreen: React.FC<Props> = ({ navigation }) => {
                 </View>
               </View>
 
+              {/* Live Health Snapshot (Android Health Connect) */}
+              {!isIos && healthSnapshot?.available ? (
+                <View
+                  style={[
+                    styles.snapshotRow,
+                    { backgroundColor: themeColors.primarySoft, borderColor: themeColors.primaryBorder },
+                  ]}
+                >
+                  {typeof healthSnapshot.stepsToday === 'number' ? (
+                    <View style={styles.snapshotItem}>
+                      <Text style={styles.snapshotVal}>{healthSnapshot.stepsToday.toLocaleString()}</Text>
+                      <Text style={[styles.snapshotLabel, { color: themeColors.textMuted }]}>Steps today</Text>
+                    </View>
+                  ) : null}
+                  {typeof healthSnapshot.activeCaloriesToday === 'number' ? (
+                    <View style={styles.snapshotItem}>
+                      <Text style={styles.snapshotVal}>{healthSnapshot.activeCaloriesToday}</Text>
+                      <Text style={[styles.snapshotLabel, { color: themeColors.textMuted }]}>Active kcal</Text>
+                    </View>
+                  ) : null}
+                  {typeof healthSnapshot.averageHeartRate === 'number' ? (
+                    <View style={styles.snapshotItem}>
+                      <Text style={styles.snapshotVal}>{healthSnapshot.averageHeartRate}</Text>
+                      <Text style={[styles.snapshotLabel, { color: themeColors.textMuted }]}>Avg BPM</Text>
+                    </View>
+                  ) : null}
+                  {typeof healthSnapshot.latestWeightKg === 'number' ? (
+                    <View style={styles.snapshotItem}>
+                      <Text style={styles.snapshotVal}>{healthSnapshot.latestWeightKg} kg</Text>
+                      <Text style={[styles.snapshotLabel, { color: themeColors.textMuted }]}>Weight</Text>
+                    </View>
+                  ) : null}
+                </View>
+              ) : null}
+
               {/* Sync Now Button */}
               <TouchableOpacity
                 style={styles.syncBtn}
@@ -292,6 +413,18 @@ export const ConnectedDevicesScreen: React.FC<Props> = ({ navigation }) => {
                   <Text style={styles.syncBtnText}>Sync now</Text>
                 )}
               </TouchableOpacity>
+
+              {!isIos ? (
+                <TouchableOpacity
+                  style={styles.manageHcLink}
+                  onPress={() => healthService.openSettings()}
+                  activeOpacity={0.7}
+                >
+                  <Text style={[styles.manageHcText, { color: themeColors.textMuted }]}>
+                    Manage permissions in Health Connect
+                  </Text>
+                </TouchableOpacity>
+              ) : null}
             </>
           )}
         </View>
@@ -487,6 +620,35 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     justifyContent: 'center',
     alignItems: 'center',
+  },
+  snapshotRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 12,
+    padding: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    marginBottom: 14,
+  },
+  snapshotItem: {
+    minWidth: 72,
+  },
+  snapshotVal: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#FE2E31',
+  },
+  snapshotLabel: {
+    fontSize: 11,
+  },
+  manageHcLink: {
+    alignSelf: 'center',
+    paddingTop: 12,
+  },
+  manageHcText: {
+    fontSize: 12,
+    fontWeight: '500',
+    textDecorationLine: 'underline',
   },
   syncBtnText: {
     fontSize: 14,
